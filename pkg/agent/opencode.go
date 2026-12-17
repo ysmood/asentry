@@ -9,6 +9,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"time"
 
@@ -138,6 +139,8 @@ type openCodePayload struct {
 	} `json:"data"`
 	Directory string `json:"directory"`
 	ParentID  string `json:"parentID"` //nolint:tagliatelle // OpenCode's name
+	// Title is the session's name.
+	Title string `json:"title"`
 	// Text is what the agent said last.
 	Text string `json:"text"`
 	// Turn is what the turn took so far, and Before what the session had taken when
@@ -221,6 +224,9 @@ type openCodeForm struct {
 	} `json:"fields"`
 }
 
+// openCodeUntitled is the title of a session that OpenCode has yet to name.
+var openCodeUntitled = regexp.MustCompile(`^(New|Child) session - \d{4}-\d{2}-\d{2}T`)
+
 // Parse implements Agent.
 func (o *OpenCode) Parse(payload []byte) (event.Event, bool, error) {
 	var p openCodePayload
@@ -230,6 +236,10 @@ func (o *OpenCode) Parse(payload []byte) (event.Event, bool, error) {
 
 	e := event.Event{Agent: o.Name(), Session: p.Data.SessionID, Dir: p.Directory, Stats: p.stats()}
 	subagent := p.ParentID != ""
+
+	if !openCodeUntitled.MatchString(p.Title) {
+		e.SessionName = p.Title
+	}
 
 	switch p.Type {
 	case "session.execution.succeeded":

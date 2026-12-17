@@ -94,53 +94,47 @@ func heading(k event.Kind) (title, color string) {
 	return string(k), gray
 }
 
-// subject is the project and what happened in one line, such as
-// "[app] All tests pass.".
+// subject is the project and the session in one line, such as
+// "[app] Fix the login #1a2b3c4d". It is the same for all emails about a session,
+// and no other's, as mail programs make a conversation of the emails with the same
+// subject. What happened is the first thing in the body, which they show beside
+// it.
 func subject(e event.Event) string {
 	project := "asentry"
 	if e.Dir != "" {
 		project = line(filepath.Base(e.Dir))
 	}
 
-	return "[" + project + "] " + summary(e)
-}
-
-// summary is what happened in one line: what the agent said, where that tells.
-func summary(e event.Event) string {
-	title, _ := heading(e.Kind)
-	said := firstLine(e.Text)
-
-	switch e.Kind {
-	case event.Failed:
-		// What the agent said is the error again, or came before it.
-		for _, why := range []string{line(e.Detail), line(e.Error), said} {
-			if why != "" {
-				return title + ": " + shorten(why)
-			}
-		}
-	case event.Permission:
-		if said != "" {
-			return "Permission: " + said
-		}
-	case event.Question:
-		if said != "" {
-			return "Question: " + said
-		}
-	default:
-		if said != "" {
-			return said
-		}
+	name := shorten(line(e.SessionName))
+	if name == "" {
+		name = line(agentName(e.Agent))
 	}
 
-	return title
+	s := "[" + project + "] " + name
+
+	// Gmail takes no notice of what is in brackets, so this isn't. The end of an id
+	// is random, while the start of some is the time.
+	if id := []rune(line(e.Session)); len(id) > 0 {
+		s += " #" + string(id[max(0, len(id)-idLength):])
+	}
+
+	return s
+}
+
+// idLength is how much of a session's id is enough to tell it from others.
+const idLength = 8
+
+// agentName is what the agent of that name calls itself.
+func agentName(name string) string {
+	if n := agentNames[name]; n != "" {
+		return n
+	}
+
+	return name
 }
 
 func factsOf(e event.Event) []fact {
-	agent := e.Agent
-	if n := agentNames[agent]; n != "" {
-		agent = n
-	}
-
+	agent := agentName(e.Agent)
 	if e.Account != "" {
 		agent += " (" + e.Account + ")"
 	}

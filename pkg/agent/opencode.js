@@ -7,6 +7,7 @@ const command = [] // filled in by asentry
 
 const types = [
   "session.created",
+  "session.renamed",
   "session.execution.started",
   "session.execution.succeeded",
   "session.execution.failed",
@@ -35,7 +36,7 @@ export default {
 
 async function watch(ctx, signal) {
   // What is known of the sessions at work: how they were when the turn began, what
-  // was said last, and what the turn took.
+  // they were called since, what was said last, and what the turn took.
   const sessions = new Map()
   // The permissions and forms that wait for an answer.
   const waits = new Map()
@@ -59,8 +60,15 @@ async function watch(ctx, signal) {
 
     const id = data.sessionID ?? data.form?.sessionID
 
-    // Looked up at the start, as OpenCode may be about to exit at the end.
     let known = sessions.get(id)
+
+    // OpenCode names a session while its first turn goes on.
+    if (type === "session.renamed") {
+      if (known) known.title = data.title
+      continue
+    }
+
+    // Looked up at the start, as OpenCode may be about to exit at the end.
     if (!known) sessions.set(id, (known = { session: find(id), text: "", turn: undefined }))
 
     if (type === "session.execution.started") {
@@ -92,6 +100,7 @@ async function watch(ctx, signal) {
       data,
       directory,
       parentID: session?.parentID,
+      title: known.title ?? session?.title,
       text: known.text,
       turn: known.turn && { ...known.turn, until: event.created },
       before: session && { tokens: session.tokens, cost: session.cost, model: session.model },

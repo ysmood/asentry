@@ -2,6 +2,7 @@ package agent
 
 import (
 	"bytes"
+	"cmp"
 	"encoding/json"
 	"io/fs"
 	"path/filepath"
@@ -57,15 +58,88 @@ func eachClaudeLine(path string, until time.Time, f func(*claudeLine)) error {
 	})
 }
 
+// claudeNameLine is a line of Claude Code's transcript, as far as it tells what
+// the session is called. The names are Claude Code's.
+type claudeNameLine struct {
+	Type        string `json:"type"`
+	CustomTitle string `json:"customTitle"` //nolint:tagliatelle // see above
+	AITitle     string `json:"aiTitle"`     //nolint:tagliatelle // see above
+	IsMeta      bool   `json:"isMeta"`      //nolint:tagliatelle // see above
+	Message     struct {
+		Content json.RawMessage `json:"content"`
+	} `json:"message"`
+}
+
+// claudeName is what the user called the session with that transcript, or else
+// what Claude Code did, or else its first prompt.
+func claudeName(path string) (string, error) {
+	var (
+		custom, title, prompt string
+		prompted              bool
+	)
+
+	err := eachLine(path, func(b []byte) {
+		// Most of a transcript is something else.
+		if !bytes.Contains(b, []byte(`-title"`)) && (prompted || !bytes.Contains(b, []byte(`"type":"user"`))) {
+			return
+		}
+
+		var l claudeNameLine
+		if json.Unmarshal(b, &l) != nil {
+			return
+		}
+
+		switch {
+		case l.Type == "custom-title":
+			custom = l.CustomTitle
+		case l.Type == "ai-title":
+			title = l.AITitle
+		case l.Type == "user" && !l.IsMeta && !prompted:
+			// Only the first, also when it has no text: the name must not change later.
+			prompt, prompted = claudePrompt(l.Message.Content), true
+		}
+	})
+
+	return cmp.Or(custom, title, prompt), err
+}
+
+// claudePrompt is the name a prompt gives a session. The content of one is a
+// string, or a list of which some are texts.
+func claudePrompt(content json.RawMessage) string {
+	var text string
+	if json.Unmarshal(content, &text) == nil {
+		return promptName(text)
+	}
+
+	var parts []struct {
+		Text string `json:"text"`
+	}
+
+	_ = json.Unmarshal(content, &parts)
+
+	for _, p := range parts {
+		if name := promptName(p.Text); name != "" {
+			return name
+		}
+	}
+
+	return ""
+}
+
 // Measure implements Meter.
 func (c *Claude) Measure(e *event.Event) error {
 	var (
 		turns  turnLog
 		prompt string
 		calls  callLog
+		err    error
 	)
 
-	err := eachClaudeLine(e.Transcript, e.Time, func(l *claudeLine) {
+	if e.SessionName, err = claudeName(e.Transcript); err != nil {
+		return err
+	}
+
+	err = eachClaudeLine(e.Transcript, e.Time, func(l *claudeLine) {
 		if l.Type == "user" {
 			if l.PromptID != prompt {
 				prompt = l.PromptID

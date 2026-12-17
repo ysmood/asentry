@@ -26,10 +26,21 @@ func agyModel(name string) *event.Stats {
 // took.
 type agyStatsLine struct {
 	Type      string    `json:"type"`
+	Content   string    `json:"content"`
 	CreatedAt time.Time `json:"created_at"`
 	Input     int       `json:"input_tokens"`
 	CacheRead int       `json:"cache_read_tokens"`
 	Output    int       `json:"output_tokens"`
+}
+
+// agyPrompt is what the user wrote in a prompt, to which agy adds texts of its
+// own.
+func agyPrompt(content string) string {
+	if _, asked, ok := strings.Cut(content, "<USER_REQUEST>"); ok {
+		content, _, _ = strings.Cut(asked, "</USER_REQUEST>")
+	}
+
+	return content
 }
 
 // Measure implements Meter.
@@ -44,6 +55,11 @@ func (a *Agy) Measure(e *event.Event) error {
 
 		if l.Type == "USER_INPUT" {
 			turns.begin(l.CreatedAt)
+
+			// The names agy gives sessions are in a database of its own.
+			if e.SessionName == "" {
+				e.SessionName = promptName(agyPrompt(l.Content))
+			}
 		}
 
 		if l.Input+l.CacheRead+l.Output > 0 {

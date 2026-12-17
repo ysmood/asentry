@@ -4,10 +4,10 @@ Watches the AI coding agents on your machine and emails you the events you care 
 turn or a question waiting for you. It supports Claude Code, Codex, Antigravity CLI (`agy`) and
 OpenCode 2.
 
-The subject has the project and what happened in one line, such as
-`[app] Fixed the race in lock.go, and all tests pass now.`. The email has the agent's whole message, and
-how the session went: the model, its effort level, how full its context is, and the time and tokens that
-the last turn and the whole session took.
+The subject has the project and the session, such as `[app] Fix the login #1a2b3c4d`, so your mail program
+makes one conversation of each session. The email has what happened, the agent's whole message, and how the
+session went: the model, its effort level, how full its context is, and the time and tokens that the last
+turn and the whole session took.
 
 ## Install
 
@@ -100,7 +100,7 @@ private, as it has your API key: leave the directory out if you sync or publish 
   which other agents don't have. There are also `start` and `end`.
 - `agents`: other events for one agent.
 - `include_text`: whether to send what the agent wrote. When false, an email only says what happened,
-  where, the kind of error, and how the session went.
+  where, the kind of error, and how the session went, and has the agent's name in place of the session's.
 
 ## Server
 

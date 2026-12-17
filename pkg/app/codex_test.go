@@ -64,7 +64,7 @@ func TestCodexFailedTurn(t *testing.T) {
 		`"error":{"message":"high demand","codex_error_info":"internal_server_error"}}}`+"\n"), 0o600))
 
 	m := e.next()
-	e.Eq(m.Subject, "[app] Failed: high demand")
+	e.Eq(m.Subject, "[app] Codex #s1")
 	e.Has(m.Text, "Error: internal_server_error\nDetails: high demand\n")
 
 	// The last attempt, reported late, isn't another failure.
@@ -83,7 +83,7 @@ func TestCodexRecoveredTurn(t *testing.T) {
 	e.hookOf(codex, attempt("completed", path))
 	e.hookOf(codex, stop("Done after all."))
 
-	e.Eq(e.next().Subject, "[app] Done after all.")
+	e.Has(e.next().Text, "Done after all.\n")
 	e.quiet()
 }
 

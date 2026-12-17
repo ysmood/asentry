@@ -55,6 +55,9 @@ type Event struct {
 	Time time.Time `json:"time"`
 	// Session is the agent's own id for the session.
 	Session string `json:"session,omitempty"`
+	// SessionName is what the agent or the user calls the session, or else how its
+	// first prompt begins. Empty when that isn't known.
+	SessionName string `json:"session_name,omitempty"`
 	// Dir is the directory the agent works in.
 	Dir string `json:"dir,omitempty"`
 	// Account names which of the agent's accounts it was, empty when there is
@@ -76,10 +79,16 @@ type Event struct {
 	// from there (see agent.Meter).
 	Stats      *Stats `json:"stats,omitempty"`
 	Transcript string `json:"transcript,omitempty"`
+	// Redacted is whether Redact was called, for what is read from the Transcript
+	// later.
+	Redacted bool `json:"redacted,omitempty"`
 }
 
 // Redact drops everything the agent wrote, which leaves what happened and where.
+// A session's name is made from what was written in it.
 func (e *Event) Redact() {
 	e.Text = ""
 	e.Detail = ""
+	e.SessionName = ""
+	e.Redacted = true
 }

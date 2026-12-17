@@ -20,11 +20,12 @@ func TestOpenCode(t *testing.T) {
 
 	e.hookOf("opencode", map[string]any{
 		"type": "session.execution.succeeded", "data": map[string]any{"sessionID": "s1"},
-		"directory": project, "text": "All tests pass.",
+		"directory": project, "text": passed, "title": "Fix the login",
 	})
 
 	m := e.next()
-	e.Eq(m.Subject, "[app] All tests pass.")
+	e.Eq(m.Subject, "[app] Fix the login #s1")
+	e.Has(m.Text, "All tests pass.\n")
 	e.Has(m.Text, "Agent: OpenCode\n")
 
 	e.Has(e.must("", "remove"), "Removed opencode: "+plugin)

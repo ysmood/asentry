@@ -92,6 +92,112 @@ func TestAgyMeasure(t *testing.T) {
 	g.Eq(e.Stats, &event.Stats{Model: "some-model"})
 }
 
+// login is how the first prompt of some sessions below begins, or their title.
+const login = "Fix the login"
+
+// named is the name of the session a transcript with those lines is of.
+func named(t *testing.T, m agent.Meter, payload string, lines ...string) string {
+	t.Helper()
+
+	g := got.T(t)
+
+	// agy's is in a directory of that name.
+	path := filepath.Join(t.TempDir(), "antigravity-cli", "t.jsonl")
+	g.E(os.MkdirAll(filepath.Dir(path), 0o755))
+	g.E(os.WriteFile(path, []byte(strings.Join(lines, "\n")), 0o600))
+
+	e, ok, err := m.Parse([]byte(payload))
+	g.E(err)
+	g.True(ok)
+
+	e.Time, e.Transcript = at(g, "12:00:00"), path
+	g.E(m.Measure(&e))
+
+	return e.SessionName
+}
+
+func TestClaudeSessionName(t *testing.T) {
+	g, c := claude(t, ".claude")
+
+	const (
+		payload = `{"hook_event_name": "Stop"}`
+		meta    = `{"type":"user","isMeta":true,"message":{"content":"not the user's"}}`
+		prompt  = `{"type":"user","message":{"content":"Fix the login\nIt fails."}}`
+		second  = `{"type":"user","message":{"content":"more"}}`
+		title   = `{"type":"ai-title","aiTitle":"Login fix"}`
+		custom  = `{"type":"custom-title","customTitle":"mine"}`
+		// With what Claude Code adds to a prompt.
+		list = `{"type":"user","message":{"content":[{"type":"image"},` +
+			`{"type":"text","text":"<ide_opened_file>x</ide_opened_file>"},{"type":"text","text":"Fix it"}]}}`
+		command = `{"type":"user","message":{"content":"<command-name>/review</command-name>"}}`
+	)
+
+	for _, tc := range []struct {
+		want  string
+		lines []string
+	}{
+		{login, []string{meta, prompt, second}},
+		{"Fix it", []string{list, second}},
+		{"Login fix", []string{prompt, title, second}},
+		{"mine", []string{prompt, custom, title}},
+		// It would have had no name before the second prompt.
+		{"", []string{command, second}},
+		{"", nil},
+	} {
+		g.Desc("%v", tc.lines).Eq(named(t, c, payload, tc.lines...), tc.want)
+	}
+}
+
+func TestCodexSessionName(t *testing.T) {
+	g, c, _ := codex(t)
+
+	const (
+		payload = `{"hook_event_name": "Stop"}`
+		context = `{"type":"response_item","payload":{"type":"message","role":"user","content":[{"text":"\"UserMessage\""}]}}`
+		item    = `{"type":"event_msg","payload":{"type":"item_completed","item":{"type":"UserMessage",` +
+			`"content":[{"type":"text","text":"Fix the login\nIt fails."}]}}}`
+		old = `{"type":"event_msg","payload":{"type":"user_message","message":"Fix it"}}`
+		// With what an editor adds to a prompt, and with a tag that is the user's.
+		added = `{"type":"event_msg","payload":{"type":"user_message","message":"<ide_opened_file path=\"a\">\nx\n` +
+			`</ide_opened_file>\n<note>y</note>\n\nFix it\nnow"}}`
+		html = `{"type":"event_msg","payload":{"type":"user_message","message":"<div> is too wide"}}`
+	)
+
+	g.Eq(named(t, c, payload, context, item, old), login)
+	g.Eq(named(t, c, payload, context, old, item), "Fix it")
+	g.Eq(named(t, c, payload, added), "Fix it")
+	g.Eq(named(t, c, payload, html), "<div> is too wide")
+	g.Eq(named(t, c, payload, context), "")
+}
+
+func TestAgySessionName(t *testing.T) {
+	g, a, _ := agy(t)
+
+	const (
+		payload = `{"hookEventName": "Stop"}`
+		tagged  = `{"type":"USER_INPUT","content":"<USER_REQUEST>\nFix the login\n</USER_REQUEST>\n<USER_SETTINGS_CHANGE>"}`
+		plain   = `{"type":"USER_INPUT","content":"Fix it"}`
+	)
+
+	g.Eq(named(t, a, payload, tagged, plain), login)
+	g.Eq(named(t, a, payload, plain, tagged), "Fix it")
+}
+
+func TestOpenCodeSessionName(t *testing.T) {
+	g, o, _ := openCode(t)
+
+	for title, want := range map[string]string{
+		login: login,
+		// What a session is called until OpenCode has named it.
+		"New session - 2026-12-17T10:00:00.000Z": "",
+		"":                                       "",
+	} {
+		e, _, err := o.Parse([]byte(`{"type": "session.execution.succeeded", "title": "` + title + `"}`))
+		g.E(err)
+		g.Desc("%s", title).Eq(e.SessionName, want)
+	}
+}
+
 // OpenCode's plugin passes on the stats itself.
 func TestOpenCodeStats(t *testing.T) {
 	g, o, _ := openCode(t)

@@ -238,8 +238,8 @@ func mailerOf(c config.Config) mailer.Mailer {
 	return &resend.Client{Key: c.ResendKey, URL: os.Getenv(config.EnvResendURL)}
 }
 
-// measure completes the stats of e from its transcript, which can be long, so
-// this isn't for the hook to do.
+// measure completes the stats of e, and names its session, from its transcript,
+// which can be long, so this isn't for the hook to do.
 func measure(p config.Paths, log journal.Journal, e *event.Event) bool {
 	if e.Transcript == "" {
 		return false
@@ -259,6 +259,10 @@ func measure(p config.Paths, log journal.Journal, e *event.Event) bool {
 	// The event is worth an email without them too.
 	if err := m.Measure(e); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		log.Print("stats: " + err.Error())
+	}
+
+	if e.Redacted {
+		e.SessionName = ""
 	}
 
 	return true

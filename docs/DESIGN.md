@@ -91,11 +91,22 @@ place.
 
 ### The email
 
-The subject is `[project] summary`, with the name of the project's directory. The summary is the first
-sentence of what the agent said or asks, without Markdown, and after `Failed:`, `Permission:` or
-`Question:` when it is one. A heading isn't taken for it unless there is nothing else, as most say only
-"Summary". It isn't written by a model: that would take time, cost money, and send the text to one more
-place.
+The subject is `[project] session #id`: the name of the project's directory, the name of the session, and
+the last 8 characters of the session's id. It is the same for all emails about a session and no other's, as
+mail programs make a conversation of emails with the same subject. The id keeps apart sessions of the same
+name, also in different projects: Gmail seems to take no notice of what is in brackets, and would make one
+conversation of `[app] Done` and `[web] Done`. It is the end of the id, as the start of Codex's is the time.
+What happened is the first thing in the body, which mail programs show beside the subject.
+
+| | The name of a session |
+| --- | --- |
+| Claude Code | The one you gave it, or else the one Claude Code did, from the transcript |
+| Codex, agy | Their own names are in databases of theirs, so it is the first line of the first prompt |
+| OpenCode | Its title, from the plugin |
+
+Claude Code's is the first line of the first prompt too when it has no other. Where there is nothing to go by,
+as before the first prompt, it is the agent's name. A session that gets another name goes on in another
+conversation, as when you rename it.
 
 The body is the agent's Markdown as HTML, and as it is for mail programs that show only text, followed
 by the project, agent and host, and a link to asentry. An agent may write what a web page told it to,
@@ -212,7 +223,7 @@ which only you can read, isn't shown as you type it, and no error or log line re
 
 The log has what happened, in which directory, and what became of it, but nothing an agent wrote. The
 queue does have that, until the event is sent. With `include_text` off it is dropped before the event
-is queued, so it is neither stored nor sent.
+is queued, so it is neither stored nor sent. Nor is the name of the session, as it tells of what you asked.
 
 ## Testing
 

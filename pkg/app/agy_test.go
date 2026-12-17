@@ -29,7 +29,8 @@ func TestAgy(t *testing.T) {
 	})
 
 	m := e.next()
-	e.Eq(m.Subject, "[app] All tests pass.")
+	e.Eq(m.Subject, "[app] Antigravity CLI #c1")
+	e.Has(m.Text, "All tests pass.\n")
 	e.Has(m.Text, "Agent: Antigravity CLI\n")
 
 	e.Has(e.must("", "remove"), "Removed agy: "+plugin)

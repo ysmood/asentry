@@ -253,7 +253,7 @@ func (a *App) test(ctx context.Context, cmd *cli.Command) error {
 	}
 
 	e := event.Event{
-		Agent: name, Kind: event.Done, Time: time.Now(),
+		Agent: name, Kind: event.Done, Time: time.Now(), SessionName: "Test email",
 		Text: "This is a test email. Events of your agents will look like this.",
 	}
 	e.Host, _ = os.Hostname()

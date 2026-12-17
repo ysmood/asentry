@@ -10,7 +10,6 @@ import (
 	"github.com/yuin/goldmark/ast"
 	"github.com/yuin/goldmark/extension"
 	"github.com/yuin/goldmark/renderer"
-	"github.com/yuin/goldmark/text"
 	"github.com/yuin/goldmark/util"
 )
 
@@ -62,72 +61,9 @@ func (imagesAsLinks) render(w util.BufWriter, _ []byte, n ast.Node, entering boo
 	return ast.WalkContinue, err
 }
 
-// subjectLimit is how long a summary may be. Mail programs show about as much.
-const subjectLimit = 100
-
-// firstLine is the first sentence of an agent's text, without Markdown. A
-// heading only counts when there is nothing else, as it says little.
-func firstLine(s string) string {
-	source := []byte(s)
-
-	var first, heading string
-
-	// The walk only fails if the function does.
-	_ = ast.Walk(markdown.Parser().Parse(text.NewReader(source)), func(n ast.Node, entering bool) (ast.WalkStatus, error) {
-		if !entering {
-			return ast.WalkContinue, nil
-		}
-
-		switch n.Kind() {
-		case ast.KindHeading:
-			if heading == "" {
-				heading = line(textOf(n, source))
-			}
-
-			return ast.WalkSkipChildren, nil
-		case ast.KindParagraph, ast.KindTextBlock:
-			if first = line(textOf(n, source)); first != "" {
-				return ast.WalkStop, nil
-			}
-		}
-
-		return ast.WalkContinue, nil
-	})
-
-	if first == "" {
-		first = heading
-	}
-
-	return shorten(sentence(first))
-}
-
-// textOf is the text in n, without what marks it up.
-func textOf(n ast.Node, source []byte) string {
-	var b strings.Builder
-
-	_ = ast.Walk(n, func(c ast.Node, entering bool) (ast.WalkStatus, error) {
-		if !entering {
-			return ast.WalkContinue, nil
-		}
-
-		switch t := c.(type) {
-		case *ast.Text:
-			b.Write(t.Segment.Value(source))
-
-			if t.SoftLineBreak() || t.HardLineBreak() {
-				b.WriteByte(' ')
-			}
-		case *ast.String:
-			b.Write(t.Value)
-		case *ast.AutoLink:
-			b.Write(t.URL(source))
-		}
-
-		return ast.WalkContinue, nil
-	})
-
-	return b.String()
-}
+// nameLimit is how long the name of a session may be. Mail programs show about as
+// much.
+const nameLimit = 80
 
 // line is s in one line, with nothing in it that could end a mail's header.
 func line(s string) string {
@@ -142,31 +78,13 @@ func line(s string) string {
 	return strings.Join(strings.Fields(s), " ")
 }
 
-// sentence is the first sentence of the line s.
-func sentence(s string) string {
-	for i, r := range s {
-		end := i + utf8.RuneLen(r)
-
-		switch r {
-		case '.', '!', '?':
-			if end < len(s) && s[end] == ' ' {
-				return s[:end]
-			}
-		case '。', '！', '？':
-			return s[:end]
-		}
-	}
-
-	return s
-}
-
 // shorten cuts the line s to the limit, between words if it can.
 func shorten(s string) string {
-	if utf8.RuneCountInString(s) <= subjectLimit {
+	if utf8.RuneCountInString(s) <= nameLimit {
 		return s
 	}
 
-	s = string([]rune(s)[:subjectLimit-3])
+	s = string([]rune(s)[:nameLimit-3])
 	if i := strings.LastIndexByte(s, ' '); i > len(s)/2 {
 		s = s[:i]
 	}

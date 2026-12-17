@@ -20,6 +20,9 @@ import (
 
 const project = "/repos/app"
 
+// passed is what an agent says when it is done.
+const passed = "All tests pass."
+
 // on is what Claude Code passes the hook of that name, with what is particular
 // to it in fields.
 func on(name string, fields map[string]any) map[string]any {
@@ -58,7 +61,7 @@ func TestSetupReportRemove(t *testing.T) {
 
 	h := plugin.Hooks["Stop"][0].Hooks[0]
 	cmd := exec.Command(h.Command, h.Args...)
-	cmd.Stdin = strings.NewReader(e.ToJSONString(stop("All tests pass.")))
+	cmd.Stdin = strings.NewReader(e.ToJSONString(stop(passed)))
 	cmd.Env = []string{
 		"HOME=" + e.home, "USERPROFILE=" + e.home, config.EnvResendURL + "=" + e.url, config.EnvDirectServer + "=1",
 	}
@@ -67,7 +70,7 @@ func TestSetupReportRemove(t *testing.T) {
 	e.Eq(string(cmdOut), "")
 
 	m := e.next()
-	e.Eq(m.Subject, "[app] All tests pass.")
+	e.Eq(m.Subject, "[app] Claude Code #s1")
 	e.Eq(m.From, from) // as suggested, the answer being empty
 	e.Eq(m.To, []string{to})
 
@@ -137,10 +140,10 @@ func TestSES(t *testing.T) {
 	e.Has(out, "AWS region [us-east-1]: ")
 	e.Has(out, "Send them from [asentry <asentry@example.org>]: ")
 
-	e.hook(stop("All tests pass."))
+	e.hook(stop(passed))
 
 	m := e.next()
-	e.Eq(m.Subject, "[app] All tests pass.")
+	e.Eq(m.Subject, "[app] Claude Code #s1")
 	e.Eq(m.From, from)
 	e.Eq(m.To, []string{to})
 	e.Has(m.Text, "All tests pass.\n")
@@ -155,7 +158,7 @@ func TestSES(t *testing.T) {
 	e.hook(stop("Later."))
 	e.waitLog("kept to try again: ses: Something is wrong")
 	e.status.Store(0)
-	e.Eq(e.next().Subject, "[app] Later.")
+	e.Has(e.next().Text, "Later.\n")
 }
 
 // A key that may only send can't tell what the user may send from.
@@ -242,7 +245,7 @@ func TestHookSelects(t *testing.T) {
 	e.hook(stop("not selected"))
 	e.hook(on("StopFailure", map[string]any{"error": "rate_limit"}))
 
-	e.Eq(e.next().Subject, "[app] Failed: rate_limit")
+	e.Has(e.next().Text, "Failed\n\n-- \nError: rate_limit\n")
 	e.quiet()
 	e.Has(e.log(), "claude done in /repos/app: not selected")
 }
@@ -254,11 +257,47 @@ func TestHookWithoutText(t *testing.T) {
 	c.IncludeText = false
 	e.configure(c)
 
-	e.hook(stop("private"))
+	p := stop("private")
+	p["transcript_path"] = e.transcript("s1", `{"type":"ai-title","aiTitle":"private"}`)
+	e.hook(p)
 
 	m := e.next()
-	e.Eq(m.Subject, "[app] Done")
+	e.Eq(m.Subject, "[app] Claude Code #s1")
 	e.False(strings.Contains(e.ToJSONString(m)+e.log(), "private"))
+}
+
+// transcript is the path of a transcript of Claude Code's with the lines given.
+func (e *env) transcript(session, lines string) string {
+	path := filepath.Join(e.home, ".claude", "projects", "-repos-app", session+".jsonl")
+
+	e.E(os.MkdirAll(filepath.Dir(path), 0o755))
+	e.E(os.WriteFile(path, []byte(lines), 0o600))
+
+	return path
+}
+
+// Mail programs make a conversation of the emails with the same subject, which is
+// to be a session: not less, and not several that go by the same name.
+func TestSubjectIsTheSession(t *testing.T) {
+	e := setup(t)
+	e.configure(config.Default())
+
+	const first, second = "11111111-2222-4333-8444-5555aaaaaaaa", "11111111-2222-4333-8444-5555bbbbbbbb"
+
+	for _, tc := range []struct{ session, text, subject string }{
+		{first, passed, "[app] Fix the login #aaaaaaaa"},
+		{first, "Pushed it.", "[app] Fix the login #aaaaaaaa"},
+		{second, passed, "[app] Fix the login #bbbbbbbb"},
+	} {
+		p := stop(tc.text)
+		p["session_id"] = tc.session
+		p["transcript_path"] = e.transcript(tc.session, `{"type":"ai-title","aiTitle":"Fix the login"}`)
+		e.hook(p)
+
+		m := e.next()
+		e.Eq(m.Subject, tc.subject)
+		e.Has(m.Text, "Done\n\n"+tc.text+"\n")
+	}
 }
 
 // The email says how the session went, which is read from its transcript.
@@ -266,16 +305,12 @@ func TestHookStats(t *testing.T) {
 	e := setup(t)
 	e.configure(config.Default())
 
-	path := filepath.Join(e.home, ".claude", "projects", "-repos-app", "s1.jsonl")
 	now := time.Now().UTC().Format(time.RFC3339)
 
-	e.E(os.MkdirAll(filepath.Dir(path), 0o755))
-	e.E(os.WriteFile(path, []byte(`{"type":"user","promptId":"p1","timestamp":"`+now+`"}
-{"type":"assistant","timestamp":"`+now+`","message":{"id":"m1","model":"opus",`+
-		`"usage":{"input_tokens":1500,"output_tokens":7}}}`), 0o600))
-
 	p := stop("Done.")
-	p["transcript_path"] = path
+	p["transcript_path"] = e.transcript("s1", `{"type":"user","promptId":"p1","timestamp":"`+now+`"}
+{"type":"assistant","timestamp":"`+now+`","message":{"id":"m1","model":"opus",`+
+		`"usage":{"input_tokens":1500,"output_tokens":7}}}`)
 	p["effort"] = map[string]string{"level": "high"}
 	e.hook(p)
 
@@ -298,7 +333,7 @@ func TestHookReportsAWaitOnce(t *testing.T) {
 		"notification_type": "permission_prompt", "message": "Claude needs your permission",
 	}))
 
-	e.Eq(e.next().Subject, "[app] Question: Which one?")
+	e.Has(e.next().Text, "Has a question\n\n**Which one?**\n")
 	e.quiet()
 }
 
@@ -346,8 +381,8 @@ func TestHookOutage(t *testing.T) {
 	e.Eq(e.queued(), 2)
 
 	e.status.Store(0)
-	e.Eq(e.next().Subject, "[app] first")
-	e.Eq(e.next().Subject, "[app] second")
+	e.Has(e.next().Text, "first\n")
+	e.Has(e.next().Text, "second\n")
 	e.Eq(strings.Count(e.log(), "kept to try again"), 1)
 	e.False(strings.Contains(e.log(), key))
 }
@@ -366,7 +401,7 @@ func TestServerReadsSettingsAnew(t *testing.T) {
 	e.waitLog("API key is invalid")
 
 	e.configure(c)
-	e.Eq(e.next().Subject, "[app] Done.")
+	e.Has(e.next().Text, "Done.\n")
 }
 
 func TestServerCommands(t *testing.T) {
@@ -407,7 +442,7 @@ func TestServerTakesOverTheQueue(t *testing.T) {
 
 	e.status.Store(0)
 	e.must("", "server", "--detach")
-	e.Eq(e.next().Subject, "[app] Done.")
+	e.Has(e.next().Text, "Done.\n")
 }
 
 func TestHooksAtOnce(t *testing.T) {
@@ -423,15 +458,16 @@ func TestHooksAtOnce(t *testing.T) {
 	)
 
 	for i := range events {
-		want[i] = fmt.Sprintf("[app] event %02d", i)
+		want[i] = fmt.Sprintf("event %02d", i)
 
-		wg.Go(func() { e.hook(stop(strings.TrimPrefix(want[i], "[app] "))) })
+		wg.Go(func() { e.hook(stop(want[i])) })
 	}
 
 	wg.Wait()
 
 	for i := range sent {
-		sent[i] = e.next().Subject
+		// The text is after the title.
+		sent[i] = strings.Split(e.next().Text, "\n")[2]
 	}
 
 	slices.Sort(sent)
@@ -449,7 +485,7 @@ func TestTest(t *testing.T) {
 
 	e.configure(config.Default())
 	e.Has(e.must("", "test"), "Sent an email to "+to)
-	e.Has(e.next().Subject, "] This is a test email.")
+	e.Has(e.next().Subject, "] Test email")
 
 	e.status.Store(http.StatusForbidden)
 

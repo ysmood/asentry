@@ -159,7 +159,7 @@ func TestOpenCodePlugin(t *testing.T) {
 
 	const succeeded = "session.execution.succeeded"
 
-	type report struct{ Type, Directory, ParentID, Text string }
+	type report struct{ Type, Directory, ParentID, Title, Text string }
 
 	var reports []report
 
@@ -175,7 +175,7 @@ func TestOpenCodePlugin(t *testing.T) {
 	// What the turn took goes with it, and what the session had before.
 	for l := range strings.Lines(g.Read(log).String()) {
 		if strings.Contains(l, "from one") {
-			g.Has(l, `"turn":{"started":1010,"steps":[{"tokens":{"input":2},"cost":1}],"model":{"id":"m1"},"until":1080}`)
+			g.Has(l, `"turn":{"started":1010,"steps":[{"tokens":{"input":2},"cost":1}],"model":{"id":"m1"},"until":1100}`)
 			g.Has(l, `"before":{"tokens":{"input":7},"cost":5,"model":{"id":"m0"}}`)
 		}
 	}
@@ -186,11 +186,11 @@ func TestOpenCodePlugin(t *testing.T) {
 	}
 
 	g.Eq(reports, []report{
-		{succeeded, one, "", "from one"},
-		{succeeded, two, "", "from two"},
-		{"session.execution.failed", one, "", ""},
-		{succeeded, one, "one", ""},
-		{"permission.asked", two, "", ""},
-		{"form.created", two, "", ""},
+		{succeeded, one, "", "renamed", "from one"},
+		{succeeded, two, "", "second", "from two"},
+		{"session.execution.failed", one, "", "", ""},
+		{succeeded, one, "one", "", ""},
+		{"permission.asked", two, "", "second", ""},
+		{"form.created", two, "", "", ""},
 	})
 }

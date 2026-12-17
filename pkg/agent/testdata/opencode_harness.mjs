@@ -5,7 +5,7 @@ import plugin from "./asentry.mjs"
 
 const sessions = {
   one: { id: "one", location: { directory: "/one" }, cost: 5, tokens: { input: 7 }, model: { id: "m0" } },
-  two: { id: "two", location: { directory: "/two" } },
+  two: { id: "two", title: "second", location: { directory: "/two" } },
   sub: { id: "sub", parentID: "one", location: { directory: "/one" } },
 }
 
@@ -47,6 +47,8 @@ emit("session.execution.started", { sessionID: "one" })
 emit("session.execution.started", { sessionID: "two" })
 emit("session.step.started", { sessionID: "one", model: { id: "m1" } })
 emit("session.step.ended", { sessionID: "one", cost: 1, tokens: { input: 2 } })
+emit("session.renamed", { sessionID: "one", title: "renamed" })
+emit("session.renamed", { sessionID: "idle", title: "nobody asked" })
 emit("session.text.ended", { sessionID: "one", text: "first" })
 emit("session.text.ended", { sessionID: "two", text: "from two" })
 emit("session.text.ended", { sessionID: "one", text: "from one" })

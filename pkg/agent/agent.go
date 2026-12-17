@@ -8,6 +8,8 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"regexp"
+	"strings"
 
 	"github.com/ysmood/asentry/pkg/config"
 	"github.com/ysmood/asentry/pkg/event"
@@ -139,8 +141,37 @@ func filesState(dir string, files map[string]any) (State, error) {
 type Meter interface {
 	Agent
 
-	// Measure completes the stats of e from its transcript, up to when e was.
+	// Measure completes the stats of e from its transcript, up to when e was, and
+	// finds the name of its session there.
 	Measure(e *event.Event) error
+}
+
+// openingTag is a tag at the start of a text.
+var openingTag = regexp.MustCompile(`^<([A-Za-z][\w-]*)[^>]*>`)
+
+// promptName is the name of a session that has none but its first prompt: the
+// first line the user wrote. Agents and editors put texts of their own before
+// that, in tags, such as which file is open.
+func promptName(prompt string) string {
+	prompt = strings.TrimSpace(prompt)
+
+	for {
+		tag := openingTag.FindStringSubmatch(prompt)
+		if tag == nil {
+			break
+		}
+
+		_, rest, closed := strings.Cut(prompt, "</"+tag[1]+">")
+		if !closed {
+			break // the user wrote it
+		}
+
+		prompt = strings.TrimSpace(rest)
+	}
+
+	name, _, _ := strings.Cut(prompt, "\n")
+
+	return strings.TrimSpace(name)
 }
 
 // eachLine calls f with each line of the file at path. A line is only good until

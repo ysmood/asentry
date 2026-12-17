@@ -1,6 +1,7 @@
 package agent
 
 import (
+	"bytes"
 	"encoding/json"
 	"time"
 
@@ -50,6 +51,48 @@ func (t codexTokens) since(before codexTokens) event.Usage {
 	}
 }
 
+// codexPrompt is the prompt a line of Codex's transcript has, empty for one that
+// is about something else.
+func codexPrompt(b []byte) string {
+	if !bytes.Contains(b, []byte(`"UserMessage"`)) && !bytes.Contains(b, []byte(`"user_message"`)) {
+		return ""
+	}
+
+	var l struct {
+		Type    string `json:"type"`
+		Payload struct {
+			Type string `json:"type"`
+			// Of user_message, which older versions write.
+			Message string `json:"message"`
+			// Of item_completed.
+			Item struct {
+				Type    string `json:"type"`
+				Content []struct {
+					Text string `json:"text"`
+				} `json:"content"`
+			} `json:"item"`
+		} `json:"payload"`
+	}
+
+	if json.Unmarshal(b, &l) != nil || l.Type != codexEvent {
+		return ""
+	}
+
+	if l.Payload.Type == "user_message" {
+		return l.Payload.Message
+	}
+
+	if l.Payload.Item.Type == "UserMessage" {
+		for _, c := range l.Payload.Item.Content {
+			if c.Text != "" {
+				return c.Text
+			}
+		}
+	}
+
+	return ""
+}
+
 // Measure implements Meter.
 func (c *Codex) Measure(e *event.Event) error {
 	var (
@@ -58,6 +101,11 @@ func (c *Codex) Measure(e *event.Event) error {
 	)
 
 	err := eachLine(e.Transcript, func(b []byte) {
+		// The names Codex gives sessions are in a database of its own.
+		if e.SessionName == "" {
+			e.SessionName = promptName(codexPrompt(b))
+		}
+
 		var l codexStatsLine
 		if json.Unmarshal(b, &l) != nil || l.Timestamp.After(e.Time) {
 			return

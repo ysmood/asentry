@@ -13,42 +13,28 @@ import (
 func TestSubject(t *testing.T) {
 	g := got.T(t)
 
+	const (
+		id  = "0193c1a2-0000-7000-8000-00001a2b3c4d"
+		dir = "/repos/app"
+	)
+
 	for _, tc := range []struct {
 		want string
 		e    event.Event
 	}{
-		{"All tests pass.", event.Event{Kind: event.Done, Text: "All tests pass. I also fixed the lint."}},
-		{"Fixed the race in lock.go", event.Event{
-			Kind: event.Done, Text: "## Summary\n\n- **Fixed** the race in `lock.go`\n- More",
+		{"[app] Fix the login #1a2b3c4d", event.Event{Dir: dir, Session: id, SessionName: "Fix the login"}},
+		// What happened doesn't show, or the emails of a session wouldn't stay together.
+		{"[app] Fix the login #1a2b3c4d", event.Event{
+			Kind: event.Failed, Text: "text", Error: "error", Dir: dir, Session: id, SessionName: "Fix the login",
 		}},
-		{"See the docs for more", event.Event{Kind: event.Done, Text: "See [the docs](https://x.y/z)\nfor more"}},
-		{"Summary", event.Event{Kind: event.Done, Text: "# Summary"}},
-		{"Released v0.1.0 today", event.Event{Kind: event.Done, Text: "```\ncode\n```\nReleased v0.1.0 today"}},
-		{"修好了。", event.Event{Kind: event.Done, Text: "修好了。还有别的。"}},
-		{"Done", event.Event{Kind: event.Done}},
-		{"Failed: high demand", event.Event{
-			Kind: event.Failed, Text: "API Error", Error: "overloaded", Detail: "high\ndemand",
-		}},
-		{"Failed: rate_limit", event.Event{Kind: event.Failed, Error: "rate_limit"}},
-		{"Failed: API Error", event.Event{Kind: event.Failed, Text: "API Error"}},
-		{"Failed", event.Event{Kind: event.Failed}},
-		{"Permission: May I run it?", event.Event{Kind: event.Permission, Text: "**May I run it?**\n```\nls\n```"}},
-		{"Needs permission", event.Event{Kind: event.Permission}},
-		{"Question: Which one?", event.Event{Kind: event.Question, Text: "**Which one?**\n- A: first"}},
-		{"Claude is waiting for your input", event.Event{Kind: event.Idle, Text: "Claude is waiting for your input"}},
-		{"Session started", event.Event{Kind: event.Start}},
-		{"Session ended", event.Event{Kind: event.End}},
+		{"[app] Claude Code #1a2b3c4d", event.Event{Agent: "claude", Dir: dir, Session: id}},
+		{"[app] other #s1", event.Event{Agent: "other", Dir: dir, Session: "s1"}},
+		{"[asentry] Test email", event.Event{Agent: "asentry", SessionName: "Test email"}},
 	} {
-		tc.e.Dir = "/repos/app"
-
 		m, err := email.Render(tc.e)
 		g.E(err)
-		g.Eq(m.Subject, "[app] "+tc.want)
+		g.Eq(m.Subject, tc.want)
 	}
-
-	m, err := email.Render(event.Event{Kind: event.Done})
-	g.E(err)
-	g.Eq(m.Subject, "[asentry] Done")
 }
 
 // A subject is one line of a sane length, whatever an agent or a directory's
@@ -57,17 +43,17 @@ func TestSubjectIsALine(t *testing.T) {
 	g := got.T(t)
 
 	m, err := email.Render(event.Event{
-		Kind: event.Done, Dir: "/repos/a\r\nBcc: x@y.z", Text: strings.Repeat("word ", 100),
+		Dir: "/repos/a\r\nBcc: x@y.z", Session: "s\r\n1", SessionName: strings.Repeat("word\n", 100),
 	})
 	g.E(err)
 	g.Has(m.Subject, "[a Bcc: x@y.z] word")
-	g.True(strings.HasSuffix(m.Subject, " word..."))
+	g.True(strings.HasSuffix(m.Subject, " word... #s 1"))
 	g.Lt(len(m.Subject), 125)
 	g.False(strings.ContainsAny(m.Subject, "\r\n"))
 
-	m, err = email.Render(event.Event{Kind: event.Done, Text: strings.Repeat("长", 200)})
+	m, err = email.Render(event.Event{SessionName: strings.Repeat("长", 200)})
 	g.E(err)
-	g.Eq(m.Subject, "[asentry] "+strings.Repeat("长", 97)+"...")
+	g.Eq(m.Subject, "[asentry] "+strings.Repeat("长", 77)+"...")
 }
 
 func TestBody(t *testing.T) {
