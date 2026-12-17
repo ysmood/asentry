@@ -1,0 +1,216 @@
+# Design
+
+How asentry works and why. For using it, see the [README](../README.md).
+
+## Goals
+
+- Email you when an AI coding agent on your machine finishes, fails, or waits for you.
+- Never get in an agent's way: not slow it down, not change what it does, not break it.
+- Leave the agents' own settings files alone.
+- No event is lost, however long the network is down.
+
+Not goals: acting on agents from an email, chat services, a terminal UI.
+
+## From an agent to your inbox
+
+```
+Claude Code hook ─┐
+Codex hook ───────┼─> asentry hook AGENT ──> queue ──> asentry server ──> Resend
+agy hook ─────────┤   parse, select, queue   a file    one at a time,
+OpenCode plugin ──┘                          per event  until it works
+```
+
+Every agent can run a command when something happens, or load a plugin that does. So asentry is told
+of events rather than looking for them: it doesn't read screens, which only the terminal the agent
+runs in can, and it doesn't watch transcripts, whose formats are internal. It only looks into one for
+what the event itself doesn't tell.
+
+### The hook
+
+An agent runs `asentry hook AGENT` with the event as JSON on its standard input, and waits for it. An
+agent takes a hook's output as instructions, and its failure as an objection to what it was about to
+do. So the hook:
+
+- always exits with 0, also after a panic, which would otherwise exit with 2, how a hook forbids
+  something;
+- prints nothing, or `{}` for agy, which wants JSON;
+- never waits for the network: it writes the event to the queue, has the server started if none runs,
+  and leaves;
+- says what went wrong only in the log.
+
+It turns the agent's payload into an `event.Event`, which is the same for every agent, and drops it if
+you didn't select its kind. Selecting happens here, not in the agents, so a change in `config.json`
+applies to the next event without setting up anything again. [Codex](#codex) is the exception.
+
+Claude Code can tell of one wait twice, as a question and about six seconds later as a permission. So
+a second event that a session waits for you, within 10 seconds of the first, is dropped.
+
+### The queue and the server
+
+The queue is a directory, `~/.config/asentry/queue`, with a file per event, named by the time, so
+listing it gives the order. A file is written under another name first, so nobody reads half of one.
+
+`asentry server` sends what is in it, oldest first. A file is removed once its email is sent, and not
+before, so nothing is lost when the server or the machine goes down. The server looks at the directory
+twice a second: there is no socket to set up, and a hook that finds the server running has nothing more
+to do.
+
+| Resend's answer | What happens |
+| --- | --- |
+| Too many requests | Try again after as long as it asks |
+| Refuses the key, the sender or the recipient | Try again, forever |
+| Unreachable, a server error, or anything else | Try again, forever |
+| Rejects the email as such | Drop the event, so it doesn't hold up the ones behind it |
+
+The pause between tries doubles from a second to five minutes. It ends early when another event comes,
+as the network may be back, and when `config.json` changes, as you may have fixed it: the server reads
+the settings anew for every email. The same failure is logged once, not for every try.
+
+Each email is sent with the name of its file in the queue as an idempotency key. If an answer gets lost
+and asentry sends the email again within a day, Resend knows it and doesn't. As an email can come long
+after its event, it says when that was.
+
+### Who starts the server
+
+Any hook that finds no server has one started. It isn't a child of the hook, though, but of the
+system's service manager: a process keeps belonging to the app it was started in however it detaches.
+macOS kills all of an app's processes when the app is force quit, and can show an app that quit as
+running for as long as one of them lives. On Linux a whole cgroup can be killed when memory runs out. So
+launchd is given a job to run, from `~/.config/asentry/server.plist`, and systemd a transient unit.
+Where there is neither, asentry starts the server itself. This is adapted from
+[tm](https://github.com/ysmood/tm), which had to find it out.
+
+`asentry service install` has the service manager start the server at login too, and again when it
+crashes. It isn't done by `asentry setup`, as a program that starts by itself is yours to decide on.
+
+There is one server for a home, which holds a lock for as long as it runs. Spare ones, as when several
+events come at once, find it taken and exit. The server is asked to stop with a file, which works the
+same on every system. When its program is replaced by another, as by an upgrade, it runs that in its
+place.
+
+### The email
+
+The subject is `[project] summary`, with the name of the project's directory. The summary is the first
+sentence of what the agent said or asks, without Markdown, and after `Failed:`, `Permission:` or
+`Question:` when it is one. A heading isn't taken for it unless there is nothing else, as most say only
+"Summary". It isn't written by a model: that would take time, cost money, and send the text to one more
+place.
+
+The body is the agent's Markdown as HTML, and as it is for mail programs that show only text, followed
+by the project, agent and host, and a link to asentry. An agent may write what a web page told it to,
+so HTML in it is left out, and an image becomes a link: a mail program would fetch the image by itself,
+which can be used to give something away.
+
+Resend needs no mail server or password of yours, only an API key, and a single HTTP request sends an
+email.
+
+### How the session went
+
+Below that is what the last turn and the whole session took. A turn begins with a prompt, and the time
+of a session is that of its turns, without the hours between them. The time an agent waits for you in a
+turn does count, as none of them tells it apart.
+
+| | Where it is from | What is missing |
+| --- | --- | --- |
+| Claude Code | The transcript, and those of the session's subagents. The hook tells the effort and the size of the context | |
+| Codex | The transcript | Its subagents |
+| agy | The transcript. The effort is the end of the model's name | The size of the context, its subagents |
+| OpenCode | The plugin adds up the turn's events, and gets the session's totals from OpenCode, with the cost | The size of the context, the session's time and calls |
+
+A transcript can be long, so it isn't read by the hook but by the server, once, and only up to the
+time of the event. What it found is kept in the queue: an email that is tried again must be the same,
+or Resend wouldn't know it.
+
+The formats of the transcripts aren't documented. If one changes, emails come with less in this
+section, or without it.
+
+## Events
+
+| Event | Claude Code | Codex | agy | OpenCode |
+| --- | --- | --- | --- | --- |
+| `done` | `Stop` | `Stop` | `Stop` | `session.execution.succeeded` |
+| `failed` | `StopFailure` | `PostModelRequest`, see [below](#codex) | `Stop` with an error or a limit | `session.execution.failed` |
+| `permission` | `Notification` of a `permission_prompt` | `PermissionRequest` | | `permission.asked` |
+| `question` | `PreToolUse` of `AskUserQuestion` and `ExitPlanMode` | `PreToolUse` of `request_user_input` | `PreToolUse` of `ask_question` | `form.created` |
+| `idle` | `Notification` of an `idle_prompt` | | | |
+| `start` | `SessionStart` | `SessionStart` | `SessionStart` | `session.created` |
+| `end` | `SessionEnd` | `SessionEnd` | | |
+
+A subagent that finishes isn't `done`: its parent goes on. One that waits for you is reported, as it
+holds up everything. A turn you stopped yourself isn't reported.
+
+## The agents
+
+`asentry setup` only adds files of its own, and names its own path in them, as an agent started from
+a GUI may not have asentry on its `PATH`. It refuses to replace a file that isn't asentry's, and
+`asentry remove` takes out only what is.
+
+### Claude Code
+
+Claude Code loads every plugin it finds in the `skills` directory of its config directory, without an
+entry in `settings.json`. The plugin is in `~/.config/asentry/claude-plugin`, and each account's config
+directory has a symlink to it, so there is one copy to bring up to date. Where symlinks can't be made,
+as on Windows without developer mode, it is copied.
+
+Accounts are told apart by `CLAUDE_CONFIG_DIR`. A hook's payload has the path of the transcript, which
+is in the account's directory, so a message can say which account it is from when there are several.
+
+### Codex
+
+Codex reads hooks from `~/.codex/hooks.json`, where you may have your own. asentry's are put after
+them, and what is there keeps its order, its fields and its place: Codex knows a hook you approved by
+its place in the file. The file as it was is kept in `~/.config/asentry/backups`.
+
+Codex runs a hook only once you approved it, and records each approval in `config.toml`. To keep that
+short, asentry installs only the hooks that the selected events take. That is why a change of events
+needs another `asentry setup` for Codex. These were the alternatives:
+
+- A Codex plugin adds two sections to `config.toml`, and its hooks have to be approved all the same.
+- `/etc/codex/hooks.json` is for the whole system. By Codex's documentation its hooks need no
+  approval, but it takes `sudo` to write.
+
+**Failed turns.** Codex has no hook for a turn that failed. `PostModelRequest` tells of each failed
+attempt, also of those Codex recovers from by trying again, and `Stop` doesn't come after a failure.
+What settles it is the transcript: the line that ends a turn has an error only if the turn failed. So
+the first failed attempt of a turn is recorded in `~/.config/asentry/turns`, and a detached `asentry
+__settle` looks at the transcript until the turn ends. An attempt that succeeds removes the record,
+which ends the wait.
+
+### Antigravity CLI
+
+`agy` loads every plugin in `~/.gemini/config/plugins` by itself. Antigravity's desktop app and IDE use
+the same directory, so events are told apart by the path of the transcript, and only those of the CLI
+are reported.
+
+A hook isn't given what the agent said last, so that is read from the transcript. Its format isn't
+documented: if it changes, the messages come without the text.
+
+### OpenCode
+
+OpenCode 2 has no hooks that run a command, so [a plugin](../pkg/agent/opencode.js) listens to its
+events and runs `asentry hook opencode` with them. It loads every file in `~/.config/opencode/plugins`
+by itself, also into a server that is running.
+
+OpenCode runs a copy of the plugin for every directory it has open, and gives each the events of all
+of them. So each looks up the session an event is about, and passes it on only if it is in its own
+directory.
+
+A permission or a form is passed on after a second, unless it was answered by then, as `--auto` does.
+
+## Privacy
+
+The Resend API key is a secret: whoever has it can send emails as you. It is kept in `config.json`,
+which only you can read, isn't shown as you type it, and no error or log line repeats it.
+
+The log has what happened, in which directory, and what became of it, but nothing an agent wrote. The
+queue does have that, until the event is sent. With `include_text` off it is dropped before the event
+is queued, so it is neither stored nor sent.
+
+## Testing
+
+The end-to-end tests in `pkg/app` run the real binary against a local server that stands in for
+Resend. The payloads in the tests follow what the real programs sent when asentry was tried with
+them: Claude Code 2.1.349, Codex 0.177.4, agy 1.5.32 and OpenCode 2.6.0. Those of Claude Code's
+permissions, questions and idling, and of agy's failures, follow the documentation instead.
+
+The OpenCode plugin runs under Node.js in its test, with two copies given the same events.

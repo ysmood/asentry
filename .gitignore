@@ -1,0 +1,19 @@
+# Local editor/agent settings (the shared skills under .claude are tracked).
+.claude/settings.local.json
+
+# Plans and notes that aren't part of the project.
+/tmp/
+
+# Build output: `go build` in the repo root drops a binary named after the module.
+/asentry
+/asentry.exe
+
+# Test and coverage output.
+*.out
+*.test
+.got/
+
+# goreleaser output (`goreleaser release --snapshot`).
+dist/
+
+.env

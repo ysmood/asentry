@@ -1,0 +1,6 @@
+{"type":"USER_INPUT","created_at":"2026-12-17T10:00:00Z","content":"hi"}
+{"type":"PLANNER_RESPONSE","created_at":"2026-12-17T10:00:04Z","model":"gemini-4-neon-high","input_tokens":50,"cache_read_tokens":0,"output_tokens":5}
+{"type":"USER_INPUT","created_at":"2026-12-17T11:00:00Z","content":"more"}
+{"type":"PLANNER_RESPONSE","created_at":"2026-12-17T11:00:02Z","model":"gemini-4-neon-high","input_tokens":10,"cache_read_tokens":50,"output_tokens":6}
+{"type":"GENERIC","created_at":"2026-12-17T11:00:03Z"}
+{"type":"PLANNER_RESPONSE","created_at":"2026-12-17T11:00:05Z","model":"gemini-4-neon-high","input_tokens":8,"cache_read_tokens":60,"output_tokens":7}

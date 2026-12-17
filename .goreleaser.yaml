@@ -1,0 +1,53 @@
+# Release builds for asentry. `git tag vX.Y.Z && git push --tags` runs this through
+# .github/workflows/release.yml; `goreleaser release --snapshot --clean` tries it
+# locally without publishing.
+version: 2
+
+project_name: asentry
+
+before:
+  hooks:
+    - go mod tidy
+
+builds:
+  - id: asentry
+    main: .
+    binary: asentry
+    # A static binary runs on any machine of its OS and arch, which is the point
+    # of shipping prebuilt ones.
+    env:
+      - CGO_ENABLED=0
+    flags:
+      - -trimpath
+    ldflags:
+      - -s -w
+      # What `asentry version` says.
+      - -X github.com/ysmood/asentry/pkg/version.Version={{ .Tag }}
+    goos:
+      - linux
+      - darwin
+      - windows
+    goarch:
+      - amd64
+      - arm64
+
+archives:
+  # The names carry no version, so the newest can always be fetched with GitHub's
+  # releases/latest/download/<name> redirect.
+  - name_template: "{{ .ProjectName }}_{{ .Os }}_{{ .Arch }}"
+    formats: [tar.gz]
+    format_overrides:
+      - goos: windows
+        formats: [zip]
+    files:
+      - README.md
+      - LICENSE
+
+checksum:
+  name_template: checksums.txt
+
+changelog:
+  sort: asc
+  filters:
+    exclude:
+      - "^go mod tidy"

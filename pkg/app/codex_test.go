@@ -1,0 +1,102 @@
+package app_test
+
+import (
+	"os"
+	"path/filepath"
+	"testing"
+
+	"github.com/ysmood/asentry/pkg/config"
+	"github.com/ysmood/asentry/pkg/event"
+)
+
+const codex = "codex"
+
+func TestCodexSetup(t *testing.T) {
+	e := setup(t)
+	e.configure(config.Default())
+
+	_, code := e.run("", "setup", codex)
+	e.Eq(code, 1) // there is no Codex yet
+
+	dir := filepath.Join(e.home, ".codex")
+	hooks := filepath.Join(dir, "hooks.json")
+	e.E(os.Mkdir(dir, 0o755))
+
+	out := e.must("", "setup")
+	e.Has(out, "Set up codex: "+hooks)
+	e.Has(out, "type /hooks")
+	e.Has(out, "Set up claude: ")
+
+	for _, name := range []string{"Stop", "PostModelRequest", "PermissionRequest", "PreToolUse"} {
+		e.Has(e.Read(hooks).String(), `"`+name+`"`)
+	}
+
+	out = e.must("", "remove", codex)
+	e.Has(out, "Removed codex: "+hooks)
+	e.Has(out, "[hooks.state")
+
+	_, err := os.Stat(hooks)
+	e.Err(err)
+}
+
+// attempt is what Codex passes its hook after an attempt of a turn, whose
+// transcript is at path.
+func attempt(status, path string) map[string]any {
+	return on("PostModelRequest", map[string]any{
+		"turn_id": "t1", "transcript_path": path, "status": status, "error": "high demand",
+	})
+}
+
+// Codex tells of every failed attempt, but the turn failed only if its
+// transcript says so in the end.
+func TestCodexFailedTurn(t *testing.T) {
+	e := setup(t)
+	e.configure(config.Default())
+
+	path := filepath.Join(e.home, "rollout.jsonl")
+	e.E(os.WriteFile(path, []byte(`{"type":"event_msg","payload":{"type":"task_started","turn_id":"t1"}}`+"\n"), 0o600))
+
+	e.hookOf(codex, attempt("failed", path))
+	e.hookOf(codex, attempt("failed", path))
+	e.quiet()
+
+	e.E(os.WriteFile(path, []byte(`{"type":"event_msg","payload":{"type":"task_complete","turn_id":"t1",`+
+		`"error":{"message":"high demand","codex_error_info":"internal_server_error"}}}`+"\n"), 0o600))
+
+	m := e.next()
+	e.Eq(m.Subject, "[app] Failed: high demand")
+	e.Has(m.Text, "Error: internal_server_error\nDetails: high demand\n")
+
+	// The last attempt, reported late, isn't another failure.
+	e.hookOf(codex, attempt("failed", path))
+	e.quiet()
+}
+
+func TestCodexRecoveredTurn(t *testing.T) {
+	e := setup(t)
+	e.configure(config.Default())
+
+	path := filepath.Join(e.home, "rollout.jsonl")
+	e.E(os.WriteFile(path, nil, 0o600))
+
+	e.hookOf(codex, attempt("failed", path))
+	e.hookOf(codex, attempt("completed", path))
+	e.hookOf(codex, stop("Done after all."))
+
+	e.Eq(e.next().Subject, "[app] Done after all.")
+	e.quiet()
+}
+
+func TestCodexFailedNotSelected(t *testing.T) {
+	e := setup(t)
+
+	c := config.Default()
+	c.Agents = map[string]config.Agent{codex: {Events: []event.Kind{event.Done}}}
+	e.configure(c)
+
+	e.hookOf(codex, attempt("failed", ""))
+
+	_, err := os.Stat(e.paths.Turns())
+	e.Err(err) // nothing waits for the turn
+	e.quiet()
+}

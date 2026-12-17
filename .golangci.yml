@@ -1,0 +1,55 @@
+version: "2"
+
+linters:
+  default: all
+  disable:
+    - gochecknoinits
+    - paralleltest
+    - wrapcheck
+    - gosec
+    - gochecknoglobals
+    - musttag
+    - depguard # no import allow-list defined; would otherwise deny everything
+    # Superseded by their v2 successors, which `default: all` already enables;
+    # leaving these on only prints a deprecation warning on every run.
+    - gomodguard
+    - wsl
+    - exhaustruct # superseded by exhaustruct_v5, disabled below
+    # Stylistic linters that fight idiomatic Go / the got test framework:
+    - varnamelen # short receiver/loop names (g, m, c, b) are idiomatic here
+    - exhaustruct_v5 # not every struct literal should set every field
+    - mnd # buffer sizes, file perms, and timeouts read fine inline
+    - nonamedreturns # named returns document multi-value helpers
+    - ireturn # the agent registry hands out its interface
+    - noinlineerr # `if err := f(); err != nil` is idiomatic
+    - funcorder # function ordering here follows call flow, not the linter's rule
+    - testpackage # some tests are internal on purpose (to reach unexported funcs)
+    - thelper # got helpers take got.G, not *testing.T, so the rule misfires
+    - noctx # the detached deliverer and build subprocesses intentionally omit a context
+    - err113 # dynamic fmt.Errorf messages are fine for this CLI
+    - exhaustive # event switches intentionally ignore other cases
+  settings:
+    gocyclo:
+      min-complexity: 15
+    cyclop:
+      max-complexity: 15
+    gocognit:
+      min-complexity: 40
+    tagliatelle:
+      case:
+        rules:
+          json: snake # as Claude Code's, Codex's and Resend's JSON is
+  exclusions:
+    rules:
+      # Tests drive real processes and a local HTTP server; relax the strictest linters there.
+      - path: _test\.go
+        linters:
+          - errcheck
+          - funlen
+          - gocyclo
+          - gocognit
+          - cyclop
+          - maintidx
+          - dupl
+          - forcetypeassert
+          - gosmopolitan # agents write in every language
