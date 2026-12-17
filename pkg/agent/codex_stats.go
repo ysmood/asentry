@@ -101,7 +101,7 @@ func (c *Codex) Measure(e *event.Event) error {
 	)
 
 	err := eachLine(e.Transcript, func(b []byte) {
-		// The names Codex gives sessions are in a database of its own.
+		// For a session without a title (see Title).
 		if e.SessionName == "" {
 			e.SessionName = promptName(codexPrompt(b))
 		}

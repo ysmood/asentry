@@ -3,6 +3,8 @@
 package event
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"slices"
 	"time"
 )
@@ -79,9 +81,20 @@ type Event struct {
 	// from there (see agent.Meter).
 	Stats      *Stats `json:"stats,omitempty"`
 	Transcript string `json:"transcript,omitempty"`
+	// Program is where the agent's program is, for an agent that is asked for the
+	// session's name later (see agent.Titler).
+	Program string `json:"program,omitempty"`
 	// Redacted is whether Redact was called, for what is read from the Transcript
 	// later.
 	Redacted bool `json:"redacted,omitempty"`
+}
+
+// SessionKey stands for e's session, whichever agent's, in the name of a file: its
+// id comes from outside.
+func (e *Event) SessionKey() string {
+	sum := sha256.Sum256([]byte(e.Agent + "/" + e.Session))
+
+	return hex.EncodeToString(sum[:8])
 }
 
 // Redact drops everything the agent wrote, which leaves what happened and where.

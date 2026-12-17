@@ -1,6 +1,7 @@
 package app
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"io/fs"
@@ -18,6 +19,7 @@ import (
 	"github.com/ysmood/asentry/pkg/journal"
 	"github.com/ysmood/asentry/pkg/launch"
 	"github.com/ysmood/asentry/pkg/mailer"
+	"github.com/ysmood/asentry/pkg/names"
 	"github.com/ysmood/asentry/pkg/queue"
 	"github.com/ysmood/asentry/pkg/resend"
 	"github.com/ysmood/asentry/pkg/server"
@@ -189,7 +191,7 @@ func runServer(ctx context.Context, p config.Paths) error {
 
 	s := &server.Server{
 		Queue: queue.Queue{Paths: p}, Log: log.Event, Exe: exe,
-		Prepare: func(e *event.Event) bool { return measure(p, log, e) },
+		Prepare: func(ctx context.Context, e *event.Event) bool { return prepare(ctx, p, log, e) },
 		Send: func(ctx context.Context, id string, e event.Event) error {
 			// Read for every email, so a change of the settings applies to the next.
 			c, err := config.Load(p)
@@ -238,20 +240,33 @@ func mailerOf(c config.Config) mailer.Mailer {
 	return &resend.Client{Key: c.ResendKey, URL: os.Getenv(config.EnvResendURL)}
 }
 
-// measure completes the stats of e, and names its session, from its transcript,
-// which can be long, so this isn't for the hook to do.
-func measure(p config.Paths, log journal.Journal, e *event.Event) bool {
-	if e.Transcript == "" {
-		return false
-	}
-
-	defer func() { e.Transcript = "" }() // done, however it went
-
+// prepare completes e with what isn't for the hook to find out, as it can take a
+// moment, and reports whether that changed e.
+func prepare(ctx context.Context, p config.Paths, log journal.Journal, e *event.Event) bool {
 	a, _ := agent.Find(agent.Env{Paths: p}, e.Agent)
 
+	measured := e.Transcript != ""
+	if measured {
+		measure(a, log, e)
+	}
+
+	named := nameSession(ctx, a, p, log, e)
+
+	if ctx.Err() != nil {
+		return false // the server is being stopped, and the next one does it anew
+	}
+
+	e.Transcript = "" // done, however it went
+
+	return measured || named
+}
+
+// measure completes the stats of e, and names its session, from its transcript,
+// which can be long.
+func measure(a agent.Agent, log journal.Journal, e *event.Event) {
 	m, ok := a.(agent.Meter)
 	if !ok || e.Stats == nil {
-		return true
+		return
 	}
 
 	awaitQuiet(e.Transcript)
@@ -260,12 +275,62 @@ func measure(p config.Paths, log journal.Journal, e *event.Event) bool {
 	if err := m.Measure(e); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		log.Print("stats: " + err.Error())
 	}
+}
+
+// titleTimeout bounds asking an agent for the name of a session.
+const titleTimeout = 10 * time.Second
+
+// nameSession gives e's session the name it had in its first email, or if this is
+// that, the best there is. It reports whether that changed the name.
+func nameSession(ctx context.Context, a agent.Agent, p config.Paths, log journal.Journal, e *event.Event) bool {
+	was := e.SessionName
 
 	if e.Redacted {
 		e.SessionName = ""
+
+		return was != ""
 	}
 
-	return true
+	if e.Session == "" {
+		return false
+	}
+
+	kept := names.Names{Paths: p}
+
+	// The event is worth an email by another name too.
+	name, ok, err := kept.Get(*e)
+	if err != nil {
+		log.Print("name: " + err.Error())
+	}
+
+	if ok {
+		e.SessionName = name
+
+		return name != was
+	}
+
+	if t, isTitler := a.(agent.Titler); isTitler {
+		asking, cancel := context.WithTimeout(ctx, titleTimeout)
+		defer cancel()
+
+		title, err := t.Title(asking, *e)
+
+		if ctx.Err() != nil {
+			return false // that isn't all there is to know
+		}
+
+		if err != nil {
+			log.Print("name: " + err.Error())
+		}
+
+		e.SessionName = cmp.Or(title, e.SessionName)
+	}
+
+	if err := kept.Keep(*e); err != nil {
+		log.Print("name: " + err.Error())
+	}
+
+	return e.SessionName != was
 }
 
 // awaitQuiet waits until nothing is added to the file at path anymore, but not

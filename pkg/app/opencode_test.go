@@ -20,7 +20,7 @@ func TestOpenCode(t *testing.T) {
 
 	e.hookOf("opencode", map[string]any{
 		"type": "session.execution.succeeded", "data": map[string]any{"sessionID": "s1"},
-		"directory": project, "text": passed, "title": "Fix the login",
+		"directory": project, "text": passed, "title": login,
 	})
 
 	m := e.next()

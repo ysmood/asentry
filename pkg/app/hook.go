@@ -86,6 +86,10 @@ func hook(p config.Paths, name string, in io.Reader) error {
 	e.Time = time.Now()
 	e.Host, _ = os.Hostname()
 
+	if t, isTitler := a.(agent.Titler); isTitler {
+		e.Program = t.Program()
+	}
+
 	if r, isRetrier := a.(agent.Retrier); isRetrier {
 		if at, isAttempt := r.Attempt(payload); isAttempt {
 			return attempt(p, c, env.Exe, at, e)

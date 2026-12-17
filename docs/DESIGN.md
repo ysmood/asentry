@@ -101,12 +101,19 @@ What happened is the first thing in the body, which mail programs show beside th
 | | The name of a session |
 | --- | --- |
 | Claude Code | The one you gave it, or else the one Claude Code did, from the transcript |
-| Codex, agy | Their own names are in databases of theirs, so it is the first line of the first prompt |
+| Codex | Its title, which Codex is asked for, or else the first line of the first prompt |
+| agy | The first line of the first prompt. Its own name for one comes after the first turn, too late |
 | OpenCode | Its title, from the plugin |
 
 Claude Code's is the first line of the first prompt too when it has no other. Where there is nothing to go by,
-as before the first prompt, it is the agent's name. A session that gets another name goes on in another
-conversation, as when you rename it.
+as before the first prompt, it is the agent's name.
+
+A name can change, as when you rename the session, and a conversation would end there. So all emails about a
+session have the name of the first one, which is kept in `~/.config/asentry/names` until 30 days after the last.
+
+Codex keeps its titles in a database whose format isn't documented. So the server asks `codex app-server`
+with `thread/read`, once per session, as Codex's editor extensions do. That runs Codex, which the server may
+not find with the little a service manager gives it as `PATH`, so the hook notes where it is.
 
 The body is the agent's Markdown as HTML, and as it is for mail programs that show only text, followed
 by the project, agent and host, and a link to asentry. An agent may write what a web page told it to,
@@ -223,7 +230,8 @@ which only you can read, isn't shown as you type it, and no error or log line re
 
 The log has what happened, in which directory, and what became of it, but nothing an agent wrote. The
 queue does have that, until the event is sent. With `include_text` off it is dropped before the event
-is queued, so it is neither stored nor sent. Nor is the name of the session, as it tells of what you asked.
+is queued, so it is neither stored nor sent. Nor is the name of the session, as it tells of what you asked. Else that is kept for a while, see
+[above](#the-email).
 
 ## Testing
 

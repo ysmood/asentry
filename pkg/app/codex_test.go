@@ -100,3 +100,48 @@ func TestCodexFailedNotSelected(t *testing.T) {
 	e.Err(err) // nothing waits for the turn
 	e.quiet()
 }
+
+// Codex is asked what it calls a session, but only for the first email: one that
+// is renamed later would go on in another conversation.
+func TestCodexTitle(t *testing.T) {
+	e := setup(t)
+	e.configure(config.Default())
+
+	transcript := filepath.Join(e.home, "rollout.jsonl")
+	prompt := `{"type":"event_msg","payload":{"type":"user_message","message":"Please fix it"}}`
+	e.E(os.WriteFile(transcript, []byte(prompt), 0o600))
+
+	title := func(name string) {
+		e.program(codex, `read -r _; echo '{"id":1,"result":{}}'; read -r _; read -r _
+echo '{"id":2,"result":{"thread":{"name":"`+name+`"}}}'`)
+	}
+
+	report := func(session, text string) string {
+		p := stop(text)
+		p["session_id"] = session
+		p["transcript_path"] = transcript
+		e.hookOf(codex, p)
+
+		m := e.next()
+		e.Has(m.Text, text+"\n")
+
+		return m.Subject
+	}
+
+	title(login)
+	e.Eq(report("s1", "One."), "[app] Fix the login #s1")
+
+	title("Renamed")
+	e.Eq(report("s1", "Two."), "[app] Fix the login #s1")
+	e.Eq(report("s2", "One."), "[app] Renamed #s2")
+
+	// It has no title yet, or can't tell.
+	title("")
+	e.Eq(report("s3", "One."), "[app] Please fix it #s3")
+	e.program(codex, "exit 1")
+	e.Eq(report("s4", "One."), "[app] Please fix it #s4")
+	e.waitLog("name: codex app-server: EOF")
+
+	title("Too late")
+	e.Eq(report("s3", "Two."), "[app] Please fix it #s3")
+}

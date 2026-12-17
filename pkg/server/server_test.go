@@ -267,7 +267,7 @@ func TestPreparesOnce(t *testing.T) {
 	})
 
 	prepared := 0
-	f.Prepare = func(e *event.Event) bool {
+	f.Prepare = func(_ context.Context, e *event.Event) bool {
 		if e.Transcript == "" {
 			return false
 		}

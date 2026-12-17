@@ -5,8 +5,6 @@ package queue
 
 import (
 	"crypto/rand"
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -93,9 +91,7 @@ func (q Queue) Repeats(e event.Event) bool {
 		return false
 	}
 
-	// The session's id comes from outside, so it doesn't name the file itself.
-	sum := sha256.Sum256([]byte(e.Agent + "/" + e.Session))
-	mark := filepath.Join(q.Paths.Waiting(), hex.EncodeToString(sum[:8]))
+	mark := filepath.Join(q.Paths.Waiting(), e.SessionKey())
 
 	if fi, err := os.Stat(mark); err == nil && time.Since(fi.ModTime()) < repeatWindow {
 		return true

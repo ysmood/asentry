@@ -41,7 +41,7 @@ type Server struct {
 	Send func(ctx context.Context, id string, e event.Event) error
 	// Prepare completes an event before it is first sent, and reports whether it
 	// had to. Trying again sends the same, or a service would take it for another.
-	Prepare func(e *event.Event) bool
+	Prepare func(ctx context.Context, e *event.Event) bool
 	// Log records what became of an event.
 	Log func(e event.Event, outcome string)
 	// Exe is the program the server is part of.
@@ -179,7 +179,7 @@ func (s *Server) deliver(ctx context.Context, file string) (event.Event, error) 
 		return e, os.Remove(file)
 	}
 
-	if s.Prepare != nil && s.Prepare(&e) {
+	if s.Prepare != nil && s.Prepare(ctx, &e) {
 		if err := queue.Save(file, e); err != nil {
 			return e, err
 		}

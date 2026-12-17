@@ -120,7 +120,23 @@ func setup(t *testing.T) *env {
 
 	e.E(os.MkdirAll(filepath.Join(home, ".claude", "projects"), 0o755))
 
+	// asentry asks Codex for titles, and must not get to the developer's own.
+	e.program(codex, "exit 1")
+
 	return e
+}
+
+// bin is the directory of the programs the user has.
+func (e *env) bin() string { return filepath.Join(e.home, "bin") }
+
+// program gives the user a program that is the shell script given.
+func (e *env) program(name, script string) {
+	e.E(os.MkdirAll(e.bin(), 0o755))
+
+	// In one step, as the one before may be running.
+	path := filepath.Join(e.bin(), name)
+	e.E(os.WriteFile(path+".new", []byte("#!/bin/sh\n"+script+"\n"), 0o700)) //nolint:gosec // it is run
+	e.E(os.Rename(path+".new", path))
 }
 
 // removeHome stops the test's server, and removes its home. A hook may have just
@@ -265,7 +281,8 @@ func (e *env) run(stdin string, args ...string) (string, int) {
 		}
 	}
 
-	cmd.Env = append(cmd.Env, "HOME="+e.home, "USERPROFILE="+e.home, config.EnvResendURL+"="+e.url,
+	cmd.Env = append(cmd.Env, "PATH="+e.bin()+string(filepath.ListSeparator)+os.Getenv("PATH"),
+		"HOME="+e.home, "USERPROFILE="+e.home, config.EnvResendURL+"="+e.url,
 		config.EnvSESURL+"="+e.url,
 		// Nothing is left with the service manager of whoever runs the tests.
 		config.EnvDirectServer+"=1")

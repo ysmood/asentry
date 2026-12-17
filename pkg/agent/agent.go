@@ -4,6 +4,7 @@ package agent
 
 import (
 	"bufio"
+	"context"
 	"errors"
 	"io"
 	"os"
@@ -146,6 +147,17 @@ type Meter interface {
 	Measure(e *event.Event) error
 }
 
+// Titler is an agent that can be asked what it calls a session.
+type Titler interface {
+	Agent
+
+	// Program is where the agent's program is, empty when it can't be found. Only a
+	// hook can tell, as the server needn't have the user's PATH.
+	Program() string
+	// Title is what e's session is called, empty when it has no name.
+	Title(ctx context.Context, e event.Event) (string, error)
+}
+
 // openingTag is a tag at the start of a text.
 var openingTag = regexp.MustCompile(`^<([A-Za-z][\w-]*)[^>]*>`)
 
@@ -171,8 +183,16 @@ func promptName(prompt string) string {
 
 	name, _, _ := strings.Cut(prompt, "\n")
 
+	// A line can be a whole file the user pasted.
+	if r := []rune(name); len(r) > maxPromptName {
+		name = string(r[:maxPromptName])
+	}
+
 	return strings.TrimSpace(name)
 }
+
+// maxPromptName is more than is ever shown of a name.
+const maxPromptName = 200
 
 // eachLine calls f with each line of the file at path. A line is only good until
 // f returns.

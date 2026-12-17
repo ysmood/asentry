@@ -23,6 +23,9 @@ const project = "/repos/app"
 // passed is what an agent says when it is done.
 const passed = "All tests pass."
 
+// login is what some sessions are called.
+const login = "Fix the login"
+
 // on is what Claude Code passes the hook of that name, with what is particular
 // to it in fields.
 func on(name string, fields map[string]any) map[string]any {
@@ -264,6 +267,9 @@ func TestHookWithoutText(t *testing.T) {
 	m := e.next()
 	e.Eq(m.Subject, "[app] Claude Code #s1")
 	e.False(strings.Contains(e.ToJSONString(m)+e.log(), "private"))
+
+	_, err := os.Stat(e.paths.Names())
+	e.Err(err)
 }
 
 // transcript is the path of a transcript of Claude Code's with the lines given.
@@ -277,21 +283,22 @@ func (e *env) transcript(session, lines string) string {
 }
 
 // Mail programs make a conversation of the emails with the same subject, which is
-// to be a session: not less, and not several that go by the same name.
+// to be a session: not less, also when it is renamed, and not several that go by
+// the same name.
 func TestSubjectIsTheSession(t *testing.T) {
 	e := setup(t)
 	e.configure(config.Default())
 
 	const first, second = "11111111-2222-4333-8444-5555aaaaaaaa", "11111111-2222-4333-8444-5555bbbbbbbb"
 
-	for _, tc := range []struct{ session, text, subject string }{
-		{first, passed, "[app] Fix the login #aaaaaaaa"},
-		{first, "Pushed it.", "[app] Fix the login #aaaaaaaa"},
-		{second, passed, "[app] Fix the login #bbbbbbbb"},
+	for _, tc := range []struct{ session, title, text, subject string }{
+		{first, login, passed, "[app] Fix the login #aaaaaaaa"},
+		{first, "Renamed", "Pushed it.", "[app] Fix the login #aaaaaaaa"},
+		{second, login, passed, "[app] Fix the login #bbbbbbbb"},
 	} {
 		p := stop(tc.text)
 		p["session_id"] = tc.session
-		p["transcript_path"] = e.transcript(tc.session, `{"type":"ai-title","aiTitle":"Fix the login"}`)
+		p["transcript_path"] = e.transcript(tc.session, `{"type":"ai-title","aiTitle":"`+tc.title+`"}`)
 		e.hook(p)
 
 		m := e.next()
