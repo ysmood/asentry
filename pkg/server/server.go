@@ -14,8 +14,8 @@ import (
 
 	"github.com/ysmood/asentry/pkg/event"
 	"github.com/ysmood/asentry/pkg/lock"
+	"github.com/ysmood/asentry/pkg/mailer"
 	"github.com/ysmood/asentry/pkg/queue"
-	"github.com/ysmood/asentry/pkg/resend"
 )
 
 const (
@@ -25,7 +25,7 @@ const (
 	// firstWait and maxWait bound the pause between tries, which doubles.
 	firstWait = time.Second
 	maxWait   = 5 * time.Minute
-	// maxAsked bounds how long a pause Resend can ask for.
+	// maxAsked bounds how long a pause a service can ask for.
 	maxAsked = time.Hour
 )
 
@@ -37,10 +37,10 @@ var ErrReplaced = errors.New("the program was replaced")
 type Server struct {
 	Queue queue.Queue
 	// Send sends an event. The id is the same each time it is tried. For the error
-	// see resend.Client.Send.
+	// see mailer.Mailer.
 	Send func(ctx context.Context, id string, e event.Event) error
 	// Prepare completes an event before it is first sent, and reports whether it
-	// had to. Trying again sends the same, or Resend would take it for another.
+	// had to. Trying again sends the same, or a service would take it for another.
 	Prepare func(e *event.Event) bool
 	// Log records what became of an event.
 	Log func(e event.Event, outcome string)
@@ -152,10 +152,10 @@ func (s *Server) serve(ctx context.Context) {
 
 // pause waits before the next try, after one that failed with err.
 func (s *Server) pause(ctx context.Context, before state, err error, wait time.Duration) {
-	var retry *resend.RetryError
+	var retry *mailer.RetryError
 
 	if errors.As(err, &retry) && retry.After > wait {
-		// What Resend asks for is kept to, whatever happens meanwhile.
+		// What the service asks for is kept to, whatever happens meanwhile.
 		s.sleep(ctx, min(retry.After, maxAsked))
 
 		return
@@ -187,7 +187,7 @@ func (s *Server) deliver(ctx context.Context, file string) (event.Event, error) 
 
 	err = s.Send(ctx, queue.ID(file), e)
 
-	var rejected *resend.RejectedError
+	var rejected *mailer.RejectedError
 
 	switch {
 	case errors.As(err, &rejected):

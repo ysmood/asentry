@@ -11,17 +11,32 @@ import (
 
 	"github.com/ysmood/asentry/pkg/event"
 	"github.com/ysmood/asentry/pkg/fsx"
+	"github.com/ysmood/asentry/pkg/ses"
 )
 
-// EnvResendURL has asentry use another Resend API than the real one, for tests.
-const EnvResendURL = "ASENTRY_RESEND_URL"
+// EnvResendURL and EnvSESURL have asentry use other APIs than the real ones, for
+// tests.
+const (
+	EnvResendURL = "ASENTRY_RESEND_URL"
+	EnvSESURL    = "ASENTRY_SES_URL"
+)
+
+// The services that can send the emails.
+const (
+	Resend = "resend"
+	SES    = "ses"
+)
 
 // Config is the user's settings.
 type Config struct {
+	// Provider is the service that sends the emails: Resend or SES.
+	Provider string `json:"provider"`
 	// ResendKey is the user's API key of Resend. It is a secret: never print or
 	// log it.
-	ResendKey string `json:"resend_key"`
-	// From is the address emails come from, which Resend must allow the user, and
+	ResendKey string `json:"resend_key,omitempty"`
+	// SES is the user's access to Amazon SES.
+	SES *SESAccess `json:"ses,omitempty"`
+	// From is the address emails come from, which the service must allow, and
 	// To the addresses they go to. Each may have a name, as in "Me <me@x.org>".
 	From string   `json:"from"`
 	To   []string `json:"to"`
@@ -34,6 +49,14 @@ type Config struct {
 	IncludeText bool `json:"include_text"`
 	// ClaudeDirs are Claude Code config directories setup can't find by itself.
 	ClaudeDirs []string `json:"claude_dirs,omitempty"`
+}
+
+// SESAccess is an access key of AWS, and the region to use SES in. The secret is
+// one: never print or log it.
+type SESAccess struct {
+	AccessKeyID     string `json:"access_key_id"`
+	SecretAccessKey string `json:"secret_access_key"`
+	Region          string `json:"region"`
 }
 
 // Agent is the settings of one agent.
@@ -64,6 +87,11 @@ func Load(p Paths) (Config, error) {
 		}
 	}
 
+	// Of before there was a choice.
+	if c.Provider == "" && c.ResendKey != "" {
+		c.Provider = Resend
+	}
+
 	if err := c.check(); err != nil {
 		return c, fmt.Errorf("%s: %w", p.ConfigFile(), err)
 	}
@@ -82,7 +110,19 @@ func (c Config) Save(p Paths) error {
 }
 
 // Ready reports whether the settings have all it takes to send an email.
-func (c Config) Ready() bool { return c.ResendKey != "" && c.From != "" && len(c.To) > 0 }
+func (c Config) Ready() bool { return c.HasKey() && c.From != "" && len(c.To) > 0 }
+
+// HasKey reports whether there is a key for the service.
+func (c Config) HasKey() bool {
+	switch c.Provider {
+	case Resend:
+		return c.ResendKey != ""
+	case SES:
+		return c.SES != nil && c.SES.AccessKeyID != "" && c.SES.SecretAccessKey != "" && c.SES.Region != ""
+	}
+
+	return false
+}
 
 // Selects reports whether the user wants to hear of agent's events of kind k.
 func (c Config) Selects(agent string, k event.Kind) bool {
@@ -112,6 +152,17 @@ func (c Config) check() error {
 	for _, k := range kinds {
 		if !k.Valid() {
 			return fmt.Errorf("unknown event %q, it must be one of %v", k, event.Kinds())
+		}
+	}
+
+	if !slices.Contains([]string{"", Resend, SES}, c.Provider) {
+		return fmt.Errorf("unknown provider %q, it must be %s or %s", c.Provider, Resend, SES)
+	}
+
+	// It becomes a part of the URL the key is used with.
+	if c.SES != nil && c.SES.Region != "" {
+		if err := ses.CheckRegion(c.SES.Region); err != nil {
+			return err
 		}
 	}
 

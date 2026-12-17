@@ -2,7 +2,7 @@ package app_test
 
 // This file is the harness the end-to-end tests in this package are built on.
 // They drive the real asentry binary, as an agent and a user do, against a local
-// server that stands in for Resend.
+// server that stands in for Resend and SES.
 //
 // Nothing mutates this process's environment: each test gets a home of its own
 // and hands it to the processes it starts through their own cmd.Env, so tests can
@@ -24,8 +24,8 @@ import (
 	"time"
 
 	"github.com/ysmood/asentry/pkg/config"
+	"github.com/ysmood/asentry/pkg/mailer"
 	"github.com/ysmood/asentry/pkg/queue"
-	"github.com/ysmood/asentry/pkg/resend"
 	"github.com/ysmood/asentry/pkg/server"
 	"github.com/ysmood/got"
 )
@@ -87,10 +87,10 @@ type env struct {
 	home     string
 	paths    config.Paths
 	url      string
-	messages chan resend.Email
+	messages chan mailer.Email
 	// status is what Resend answers, 200 when 0.
 	status atomic.Int64
-	// sendOnly is whether the key is good for nothing but sending.
+	// sendOnly is whether the keys are good for nothing but sending.
 	sendOnly atomic.Bool
 }
 
@@ -108,7 +108,7 @@ func setup(t *testing.T) *env {
 		G:        g,
 		home:     home,
 		paths:    config.Paths{Home: filepath.Join(home, ".config", "asentry"), IsDefault: true},
-		messages: make(chan resend.Email, 100),
+		messages: make(chan mailer.Email, 100),
 	}
 
 	e.Cleanup(e.removeHome)
@@ -140,8 +140,68 @@ func (e *env) removeHome() {
 	e.E(os.RemoveAll(e.home))
 }
 
+// The AWS access key of the users in the tests.
+const (
+	awsKeyID  = "AKIAIOSFODNN7EXAMPLE"
+	awsSecret = "aws/secret+key"
+)
+
+// serveSES is SES's side.
+func (e *env) serveSES(w http.ResponseWriter, r *http.Request) {
+	fail := func(code int, kind, message string) {
+		w.Header().Set("X-Amzn-Errortype", kind+":http://internal.amazon.com/")
+		w.WriteHeader(code)
+		_, _ = fmt.Fprintf(w, `{"message": %q}`, message)
+	}
+
+	switch {
+	case !strings.Contains(r.Header.Get("Authorization"), "Credential="+awsKeyID+"/"),
+		!strings.Contains(r.Header.Get("Authorization"), "/eu-west-1/ses/aws4_request"):
+		fail(http.StatusForbidden, "UnrecognizedClientException", "The security token is invalid.")
+	case r.Method == http.MethodGet && e.sendOnly.Load():
+		fail(http.StatusForbidden, "AccessDeniedException", "not authorized to perform: ses:ListEmailIdentities")
+	case r.Method == http.MethodGet:
+		_, _ = io.WriteString(w, `{"EmailIdentities": [{"IdentityName": "me@example.org", "SendingEnabled": true},
+			{"IdentityName": "new.example", "SendingEnabled": false},
+			{"IdentityName": "example.org", "SendingEnabled": true}]}`)
+	case e.status.Load() != 0:
+		fail(int(e.status.Load()), "SomeException", "Something is wrong")
+	default:
+		var m struct {
+			FromEmailAddress string
+			Destination      struct{ ToAddresses []string }
+			Content          struct {
+				Simple struct {
+					Subject struct{ Data string }
+					Body    struct{ Text, HTML struct{ Data string } }
+				}
+			}
+		}
+
+		if json.NewDecoder(r.Body).Decode(&m) != nil {
+			fail(http.StatusBadRequest, "BadRequestException", "not JSON")
+
+			return
+		}
+
+		c := m.Content.Simple
+		e.messages <- mailer.Email{
+			From: m.FromEmailAddress, To: m.Destination.ToAddresses,
+			Subject: c.Subject.Data, Text: c.Body.Text.Data, HTML: c.Body.HTML.Data,
+		}
+
+		_, _ = io.WriteString(w, `{"MessageId": "1"}`)
+	}
+}
+
 // serve is Resend's side.
 func (e *env) serve(w http.ResponseWriter, r *http.Request) {
+	if strings.HasPrefix(r.URL.Path, "/v2/") {
+		e.serveSES(w, r)
+
+		return
+	}
+
 	answer := func(code int, name, message string) {
 		w.WriteHeader(code)
 		_, _ = io.WriteString(w, e.ToJSONString(map[string]string{"name": name, "message": message}))
@@ -171,7 +231,7 @@ func (e *env) serve(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var m resend.Email
+	var m mailer.Email
 	if json.NewDecoder(r.Body).Decode(&m) != nil {
 		answer(http.StatusUnprocessableEntity, "invalid_parameter", "not JSON")
 
@@ -198,13 +258,15 @@ func (e *env) run(stdin string, args ...string) (string, int) {
 	for _, kv := range os.Environ() {
 		switch name, _, _ := strings.Cut(kv, "="); name {
 		case "HOME", "USERPROFILE", "CLAUDE_CONFIG_DIR", "CODEX_HOME", "OPENCODE_CONFIG_DIR", "XDG_CONFIG_HOME",
-			config.EnvHome, config.EnvResendURL, config.EnvDirectServer:
+			config.EnvHome, config.EnvResendURL, config.EnvSESURL,
+			config.EnvDirectServer:
 		default:
 			cmd.Env = append(cmd.Env, kv)
 		}
 	}
 
 	cmd.Env = append(cmd.Env, "HOME="+e.home, "USERPROFILE="+e.home, config.EnvResendURL+"="+e.url,
+		config.EnvSESURL+"="+e.url,
 		// Nothing is left with the service manager of whoever runs the tests.
 		config.EnvDirectServer+"=1")
 
@@ -247,7 +309,7 @@ func (e *env) hookOf(agent string, payload map[string]any) {
 }
 
 // next is the next email that is sent.
-func (e *env) next() resend.Email {
+func (e *env) next() mailer.Email {
 	e.Helper()
 
 	select {
@@ -257,7 +319,7 @@ func (e *env) next() resend.Email {
 		e.Logf("no message came. The log:\n%s", e.log())
 		e.FailNow()
 
-		return resend.Email{}
+		return mailer.Email{}
 	}
 }
 
@@ -303,6 +365,6 @@ func (e *env) queued() int {
 
 // configure writes the settings, with what it takes to send emails added.
 func (e *env) configure(c config.Config) {
-	c.ResendKey, c.From, c.To = key, from, []string{to}
+	c.Provider, c.ResendKey, c.From, c.To = config.Resend, key, from, []string{to}
 	e.E(c.Save(e.paths))
 }

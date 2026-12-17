@@ -5,7 +5,6 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -13,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/ysmood/asentry/pkg/mailer"
 	"github.com/ysmood/asentry/pkg/version"
 )
 
@@ -26,41 +26,6 @@ const TestDomain = "resend.dev"
 // timeout bounds one request.
 const timeout = 30 * time.Second
 
-// ErrRefused is Resend not letting the user send: the key is wrong, say, or the
-// domain isn't verified. No email will get through until the user changes that.
-var ErrRefused = errors.New("resend refuses to send")
-
-// ErrSendOnly is a key that is good for nothing but sending.
-var ErrSendOnly = errors.New("the key can only send")
-
-// RetryError is a failure that may pass: the same email can be sent again.
-type RetryError struct {
-	// After is how long Resend asked to wait first, 0 when it didn't say.
-	After time.Duration
-	Err   error
-}
-
-func (e *RetryError) Error() string { return e.Err.Error() }
-
-func (e *RetryError) Unwrap() error { return e.Err }
-
-// RejectedError is Resend not taking an email, which it won't however often it is
-// sent.
-type RejectedError struct{ Err error }
-
-func (e *RejectedError) Error() string { return e.Err.Error() }
-
-func (e *RejectedError) Unwrap() error { return e.Err }
-
-// Email is an email to send.
-type Email struct {
-	From    string   `json:"from"`
-	To      []string `json:"to"`
-	Subject string   `json:"subject"`
-	Text    string   `json:"text"`
-	HTML    string   `json:"html"`
-}
-
 // Client is a user of Resend's API.
 type Client struct {
 	// Key is the API key. It is a secret, which no error repeats.
@@ -69,10 +34,9 @@ type Client struct {
 	URL string
 }
 
-// Send sends m. An email with the id of one sent within a day isn't sent again,
-// so one whose answer got lost can be sent once more. An error that isn't a
-// *RejectedError may pass, or like ErrRefused, the user may do something about it.
-func (c *Client) Send(ctx context.Context, id string, m Email) error {
+// Send implements mailer.Mailer. An email with the id of one sent within a day
+// isn't sent again, so one whose answer got lost can be sent once more.
+func (c *Client) Send(ctx context.Context, id string, m mailer.Email) error {
 	b, err := json.Marshal(m)
 	if err != nil {
 		return err
@@ -83,9 +47,8 @@ func (c *Client) Send(ctx context.Context, id string, m Email) error {
 	return err
 }
 
-// Domains lists the domains the user can send from. The error is ErrSendOnly for
-// a key that isn't allowed to know.
-func (c *Client) Domains(ctx context.Context) ([]string, error) {
+// Senders implements mailer.Mailer.
+func (c *Client) Senders(ctx context.Context) ([]string, error) {
 	b, err := c.call(ctx, http.MethodGet, "/domains", "", nil)
 	if err != nil {
 		return nil, err
@@ -135,14 +98,14 @@ func (c *Client) call(ctx context.Context, method, path, id string, body []byte)
 
 	res, err := (&http.Client{Timeout: timeout}).Do(req)
 	if err != nil {
-		return nil, &RetryError{Err: err}
+		return nil, &mailer.RetryError{Err: err}
 	}
 
 	defer func() { _ = res.Body.Close() }()
 
 	b, err := io.ReadAll(io.LimitReader(res.Body, 1<<20))
 	if err != nil {
-		return nil, &RetryError{Err: err}
+		return nil, &mailer.RetryError{Err: err}
 	}
 
 	return b, result(res, b)
@@ -168,17 +131,17 @@ func result(res *http.Response, body []byte) error {
 
 	switch {
 	case e.Name == "restricted_api_key" && code == http.StatusUnauthorized:
-		return ErrSendOnly
+		return mailer.ErrUnknown
 	// A wrong key is answered with 400 or 401, depending on what was asked for.
 	case code == http.StatusUnauthorized, code == http.StatusForbidden, strings.Contains(e.Message, "API key"):
-		return fmt.Errorf("%w: %s", ErrRefused, e.Message)
+		return fmt.Errorf("resend: %w: %s", mailer.ErrRefused, e.Message)
 	// An email with this id was taken before, when asentry rendered it otherwise.
 	case e.Name == "invalid_idempotent_request",
 		code == http.StatusBadRequest, code == http.StatusRequestEntityTooLarge, code == http.StatusUnprocessableEntity:
-		return &RejectedError{err}
+		return &mailer.RejectedError{Err: err}
 	}
 
 	seconds, _ := strconv.ParseFloat(res.Header.Get("Retry-After"), 64)
 
-	return &RetryError{After: time.Duration(seconds * float64(time.Second)), Err: err}
+	return &mailer.RetryError{After: time.Duration(seconds * float64(time.Second)), Err: err}
 }

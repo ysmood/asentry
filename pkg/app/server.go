@@ -17,10 +17,12 @@ import (
 	"github.com/ysmood/asentry/pkg/event"
 	"github.com/ysmood/asentry/pkg/journal"
 	"github.com/ysmood/asentry/pkg/launch"
+	"github.com/ysmood/asentry/pkg/mailer"
 	"github.com/ysmood/asentry/pkg/queue"
 	"github.com/ysmood/asentry/pkg/resend"
 	"github.com/ysmood/asentry/pkg/server"
 	"github.com/ysmood/asentry/pkg/service"
+	"github.com/ysmood/asentry/pkg/ses"
 )
 
 // The flags of server.
@@ -215,16 +217,25 @@ func send(ctx context.Context, c config.Config, id string, e event.Event) error 
 
 	m, err := email.Render(e)
 	if err != nil {
-		return &resend.RejectedError{Err: err} // it won't render the next time either
+		return &mailer.RejectedError{Err: err} // it won't render the next time either
 	}
 
-	return resendClient(c.ResendKey).Send(ctx, id, resend.Email{
+	return mailerOf(c).Send(ctx, id, mailer.Email{
 		From: c.From, To: c.To, Subject: m.Subject, Text: m.Text, HTML: m.HTML,
 	})
 }
 
-func resendClient(key string) *resend.Client {
-	return &resend.Client{Key: key, URL: os.Getenv(config.EnvResendURL)}
+// mailerOf is the service that sends the emails, for settings that have a key for
+// one.
+func mailerOf(c config.Config) mailer.Mailer {
+	if c.Provider == config.SES {
+		return &ses.Client{
+			KeyID: c.SES.AccessKeyID, Secret: c.SES.SecretAccessKey, Region: c.SES.Region,
+			URL: os.Getenv(config.EnvSESURL),
+		}
+	}
+
+	return &resend.Client{Key: c.ResendKey, URL: os.Getenv(config.EnvResendURL)}
 }
 
 // measure completes the stats of e from its transcript, which can be long, so

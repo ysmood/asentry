@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/ysmood/asentry/pkg/mailer"
 	"github.com/ysmood/asentry/pkg/resend"
 	"github.com/ysmood/got"
 )
@@ -39,7 +40,7 @@ func TestSend(t *testing.T) {
 		_, _ = io.WriteString(w, `{"id": "1"}`)
 	})
 
-	m := resend.Email{From: "a <a@b.c>", To: []string{"d@e.f"}, Subject: "s", Text: "t", HTML: "<p>t</p>"}
+	m := mailer.Email{From: "a <a@b.c>", To: []string{"d@e.f"}, Subject: "s", Text: "t", HTML: "<p>t</p>"}
 	g.E(c.Send(context.Background(), "event-1", m))
 
 	g.Eq(req.Method, http.MethodPost)
@@ -48,7 +49,7 @@ func TestSend(t *testing.T) {
 	g.Eq(req.Header.Get("Idempotency-Key"), "event-1")
 	g.Has(req.Header.Get("User-Agent"), "asentry/")
 
-	var sent resend.Email
+	var sent mailer.Email
 
 	g.E(json.Unmarshal(body, &sent))
 	g.Eq(sent, m)
@@ -72,7 +73,7 @@ func TestSendErrors(t *testing.T) {
 	send := func(status int, after, body string) error {
 		code, retryAfter, reply = status, after, body
 
-		return c.Send(context.Background(), "1", resend.Email{})
+		return c.Send(context.Background(), "1", mailer.Email{})
 	}
 
 	// What the user has to change, in Resend's words.
@@ -82,11 +83,11 @@ func TestSendErrors(t *testing.T) {
 		http.StatusForbidden:    "The b.c domain is not verified.",
 	} {
 		err := send(status, "", `{"name": "validation_error", "message": "`+message+`"}`)
-		g.Desc("%d", status).Is(err, resend.ErrRefused)
+		g.Desc("%d", status).Is(err, mailer.ErrRefused)
 		g.Has(err.Error(), message)
 	}
 
-	var retry *resend.RetryError
+	var retry *mailer.RetryError
 
 	err := send(http.StatusTooManyRequests, "2", `{"name": "rate_limit_exceeded", "message": "Too many"}`)
 	g.True(errors.As(err, &retry))
@@ -105,7 +106,7 @@ func TestSendErrors(t *testing.T) {
 		err := send(status, "", body)
 		g.Desc("%v", err).Err(err)
 
-		var rejected *resend.RejectedError
+		var rejected *mailer.RejectedError
 
 		g.Desc("%v", err).True(errors.As(err, &rejected))
 	}
@@ -117,15 +118,15 @@ func TestSendUnreachable(t *testing.T) {
 	s := httptest.NewServer(nil)
 	s.Close() // nobody listens there anymore
 
-	err := (&resend.Client{Key: key, URL: s.URL}).Send(context.Background(), "1", resend.Email{})
+	err := (&resend.Client{Key: key, URL: s.URL}).Send(context.Background(), "1", mailer.Email{})
 
-	var retry *resend.RetryError
+	var retry *mailer.RetryError
 
 	g.True(errors.As(err, &retry))
 	g.False(strings.Contains(err.Error(), key))
 }
 
-func TestDomains(t *testing.T) {
+func TestSenders(t *testing.T) {
 	g := got.T(t)
 	code, reply := http.StatusOK, `{"data": [{"name": "a.b", "status": "verified"}, {"name": "c.d", "status": "pending"}]}`
 
@@ -134,17 +135,17 @@ func TestDomains(t *testing.T) {
 		_, _ = io.WriteString(w, reply)
 	})
 
-	domains, err := c.Domains(context.Background())
+	domains, err := c.Senders(context.Background())
 	g.E(err)
 	g.Eq(domains, []string{"a.b"})
 
 	code, reply = http.StatusUnauthorized, `{"name": "restricted_api_key", "message": "This API key is restricted"}`
 
-	_, err = c.Domains(context.Background())
-	g.Is(err, resend.ErrSendOnly)
+	_, err = c.Senders(context.Background())
+	g.Is(err, mailer.ErrUnknown)
 
 	code, reply = http.StatusBadRequest, `{"name": "validation_error", "message": "API key is invalid"}`
 
-	_, err = c.Domains(context.Background())
-	g.Is(err, resend.ErrRefused)
+	_, err = c.Senders(context.Background())
+	g.Is(err, mailer.ErrRefused)
 }

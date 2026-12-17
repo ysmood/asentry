@@ -52,6 +52,8 @@ func (a *App) logCommand() *cli.Command {
 // statusResult is what status prints as JSON.
 type statusResult struct {
 	Config string `json:"config"`
+	// Provider is the service that sends the emails.
+	Provider string `json:"provider"`
 	// Ready is whether asentry has all it takes to send emails.
 	Ready  bool         `json:"ready"`
 	From   string       `json:"from"`
@@ -121,7 +123,7 @@ func status() (*statusResult, error) {
 	}
 
 	res := &statusResult{
-		Config: p.ConfigFile(), Ready: c.Ready(), From: c.From, To: c.To,
+		Config: p.ConfigFile(), Provider: c.Provider, Ready: c.Ready(), From: c.From, To: c.To,
 		Events: c.Events, Server: server.Running(p), Queued: len(queued),
 		Agents: []agentResult{}, Problem: problem(entries),
 	}
@@ -173,7 +175,7 @@ func (a *App) printStatus(res *statusResult) {
 	}
 
 	if res.Ready {
-		a.printf("Emails go to %s from %s .", strings.Join(res.To, ", "), res.From)
+		a.printf("Emails go to %s from %s, with %s.", strings.Join(res.To, ", "), res.From, providerNames[res.Provider])
 	} else {
 		a.printf("No emails are sent, as it isn't set up how.")
 	}

@@ -123,7 +123,7 @@ func isUsersOwn(p config.Paths) bool {
 // keptEnv is what the server keeps of the environment it is first started from,
 // as a service manager starts it with next to none: how to reach the network.
 var keptEnv = []string{
-	config.EnvResendURL,
+	config.EnvResendURL, config.EnvSESURL,
 	"HTTPS_PROXY", "HTTP_PROXY", "NO_PROXY", "https_proxy", "http_proxy", "no_proxy",
 	"SSL_CERT_FILE", "SSL_CERT_DIR",
 }

@@ -22,7 +22,11 @@ import (
 // agentArgs is how the commands that take agents show it.
 const agentArgs = "[AGENT...]"
 
-const claudeDirFlag = "claude-dir"
+// The flags of setup.
+const (
+	claudeDirFlag = "claude-dir"
+	emailFlag     = "email"
+)
 
 func (a *App) setupCommand() *cli.Command {
 	return &cli.Command{
@@ -34,6 +38,7 @@ func (a *App) setupCommand() *cli.Command {
 			"or change the events to report for Codex. An agent's own settings aren't touched.\n" +
 			"The env var " + config.EnvHome + " moves the directory of asentry, ~/.config/asentry.",
 		Flags: []cli.Flag{
+			&cli.BoolFlag{Name: emailFlag, Usage: "Ask anew how to email you, such as to use another service"},
 			&cli.StringSliceFlag{
 				Name: claudeDirFlag, TakesFile: true,
 				Usage: "A config `DIR` of Claude Code other than ~/.claude and ~/.claude-*, it's remembered",
@@ -63,16 +68,30 @@ func (a *App) testCommand() *cli.Command {
 	}
 }
 
-func (a *App) setup(ctx context.Context, cmd *cli.Command) error {
+// loadFor is the settings, with what the flags of cmd change in them.
+func loadFor(cmd *cli.Command) (config.Paths, config.Config, error) {
 	p, c, err := load()
 	if err != nil {
-		return err
+		return p, c, err
 	}
 
 	for _, d := range cmd.StringSlice(claudeDirFlag) {
 		if c.ClaudeDirs, err = addDir(c.ClaudeDirs, d); err != nil {
-			return err
+			return p, c, err
 		}
+	}
+
+	if cmd.Bool(emailFlag) {
+		c.Provider, c.ResendKey, c.SES, c.From, c.To = "", "", nil, "", nil
+	}
+
+	return p, c, nil
+}
+
+func (a *App) setup(ctx context.Context, cmd *cli.Command) error {
+	p, c, err := loadFor(cmd)
+	if err != nil {
+		return err
 	}
 
 	env, err := agentEnv(p, c)

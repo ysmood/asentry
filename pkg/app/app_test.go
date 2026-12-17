@@ -38,7 +38,7 @@ func stop(text string) map[string]any {
 func TestSetupReportRemove(t *testing.T) {
 	e := setup(t)
 
-	out := e.must(key+"\n"+to+"\n\n", "setup")
+	out := e.must("\n"+key+"\n"+to+"\n\n", "setup")
 	link := filepath.Join(e.home, ".claude", "skills", "asentry")
 	e.Has(out, "Set up claude: "+link)
 
@@ -90,10 +90,16 @@ func TestSetupRefuses(t *testing.T) {
 		args        []string
 	}{
 		{"", "no API key was given", nil},
-		{"re_wrong\n", "resend refuses to send: API key is invalid\nCopy a key again", nil},
-		{key + "\n", "no email address was given", nil},
-		{key + "\nme\n", `"me" isn't an email address`, nil},
-		{key + "\n" + to + "\nme\n", `"me" isn't an email address`, nil},
+		{"3\n", `"3" is neither 1 nor 2`, nil},
+		{"1\nre_wrong\n", "resend: not allowed to send: API key is invalid\nCopy a key again", nil},
+		{"\n" + key + "\n", "no email address was given", nil},
+		{"\n" + key + "\nme\n", `"me" isn't an email address`, nil},
+		{"\n" + key + "\n" + to + "\nme\n", `"me" isn't an email address`, nil},
+		{"2\n\n", "an AWS access key ID is", nil},
+		{"2\nASIAIOSFODNN7EXAMPLE\n", "is a temporary one", nil},
+		{"2\n" + awsKeyID + "\n", "no secret access key was given", nil},
+		{"2\n" + awsKeyID + "\nx\nevil.com/\n", "isn't an AWS region", nil},
+		{"2\nAKIAWRONGWRONGWRONG1\nx\neu-west-1\n", "ses: not allowed to send: The security token is invalid.\nCheck", nil},
 		{"", "no such file", []string{"claude", "--claude-dir", "missing"}},
 	} {
 		out, code := e.run(tc.stdin, append([]string{"setup"}, tc.args...)...)
@@ -115,7 +121,7 @@ func TestSetupSendOnlyKey(t *testing.T) {
 	e := setup(t)
 	e.sendOnly.Store(true)
 
-	out := e.must(key+"\n"+to+"\n\n", "setup")
+	out := e.must("\n"+key+"\n"+to+"\n\n", "setup")
 	e.Has(out, "Send them from [asentry <onboarding@resend.dev>]: ")
 	e.Has(out, "only sends to the address of your own account")
 
@@ -124,12 +130,83 @@ func TestSetupSendOnlyKey(t *testing.T) {
 	e.Eq(c.From, "asentry <onboarding@resend.dev>")
 }
 
+func TestSES(t *testing.T) {
+	e := setup(t)
+
+	out := e.must("2\n"+awsKeyID+"\n"+awsSecret+"\neu-west-1\n"+to+"\n\n", "setup")
+	e.Has(out, "AWS region [us-east-1]: ")
+	e.Has(out, "Send them from [asentry <asentry@example.org>]: ")
+
+	e.hook(stop("All tests pass."))
+
+	m := e.next()
+	e.Eq(m.Subject, "[app] All tests pass.")
+	e.Eq(m.From, from)
+	e.Eq(m.To, []string{to})
+	e.Has(m.Text, "All tests pass.\n")
+	e.Has(m.HTML, "<p>All tests pass.</p>")
+
+	out = e.must("", "status")
+	e.Has(out, "Emails go to "+to+" from "+from+", with Amazon SES.")
+	e.False(strings.Contains(out+e.log()+e.must("", "status", "--json"), awsSecret))
+
+	// It is tried until it works, as with Resend.
+	e.status.Store(http.StatusTooManyRequests)
+	e.hook(stop("Later."))
+	e.waitLog("kept to try again: ses: Something is wrong")
+	e.status.Store(0)
+	e.Eq(e.next().Subject, "[app] Later.")
+}
+
+// A key that may only send can't tell what the user may send from.
+func TestSESSendOnlyKey(t *testing.T) {
+	e := setup(t)
+	e.sendOnly.Store(true)
+
+	in := "ses\n" + awsKeyID + "\n" + awsSecret + "\neu-west-1\n" + to + "\n"
+
+	out, code := e.run(in, "setup")
+	e.Eq(code, 1)
+	e.Has(out, "Send them from: ")
+	e.Has(out, "no email address was given")
+
+	e.must(in+from+"\n", "setup")
+	e.must("", "test")
+	e.Eq(e.next().From, from)
+}
+
+// The user can change their mind, and keeps what they had if they don't go
+// through with it.
+func TestSetupEmailAnew(t *testing.T) {
+	e := setup(t)
+
+	c := config.Default()
+	c.Events = []event.Kind{event.Done}
+	e.configure(c)
+
+	before := e.Read(e.paths.ConfigFile()).String()
+
+	_, code := e.run("2\n", "setup", "--email")
+	e.Eq(code, 1)
+	e.Eq(e.Read(e.paths.ConfigFile()).String(), before)
+
+	e.must("2\n"+awsKeyID+"\n"+awsSecret+"\neu-west-1\n"+to+"\n\n", "setup", "--email")
+
+	after := e.Read(e.paths.ConfigFile()).String()
+	e.Has(after, awsSecret)
+	e.False(strings.Contains(after, key))
+
+	c, err := config.Load(e.paths)
+	e.E(err)
+	e.Eq(c.Events, []event.Kind{event.Done}) // the rest stays
+}
+
 // Only what is missing is asked for.
 func TestSetupAsksForTheRest(t *testing.T) {
 	e := setup(t)
 
 	c := config.Default()
-	c.ResendKey = key
+	c.ResendKey = key // as of before there was a choice
 	e.E(c.Save(e.paths))
 
 	out := e.must(to+"\nMe <x@example.org>\n", "setup")
@@ -264,7 +341,7 @@ func TestHookOutage(t *testing.T) {
 
 	e.hook(stop("first"))
 	e.Lt(time.Since(start), 5*time.Second)
-	e.waitLog("kept to try again: resend refuses to send: Something is wrong")
+	e.waitLog("kept to try again: resend: not allowed to send: Something is wrong")
 	e.hook(stop("second"))
 	e.Eq(e.queued(), 2)
 
@@ -282,7 +359,7 @@ func TestServerReadsSettingsAnew(t *testing.T) {
 	c := config.Default()
 	e.configure(c)
 
-	c.ResendKey, c.From, c.To = "re_wrong", from, []string{to}
+	c.Provider, c.ResendKey, c.From, c.To = config.Resend, "re_wrong", from, []string{to}
 	e.E(c.Save(e.paths))
 
 	e.hook(stop("Done."))
@@ -378,7 +455,7 @@ func TestTest(t *testing.T) {
 
 	out, code = e.run("", "test")
 	e.Eq(code, 1)
-	e.Has(out, "Something is wrong\nChange resend_key")
+	e.Has(out, "Something is wrong\nTo change the key or the addresses, run: asentry setup --email")
 }
 
 func TestUsage(t *testing.T) {

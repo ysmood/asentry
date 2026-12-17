@@ -28,13 +28,28 @@ asentry service install # start the server at login, see below
 asentry remove          # stop reporting, your settings stay
 ```
 
-The emails are sent with [Resend](https://resend.com). Setup asks for:
+Setup asks which service should send the emails, for a key to it, and for the addresses to send them to
+and from. To change any of that later, run `asentry setup --email`.
 
-- An [API key](https://resend.com/api-keys) of yours.
-- The address to send the emails to.
-- The address to send them from. If the key has full access, setup suggests one at a domain you have
-  verified with Resend. Without such a domain use `onboarding@resend.dev`, from which Resend only sends
-  to the address of your own account.
+**[Resend](https://resend.com)** needs an [API key](https://resend.com/api-keys). If it has full access,
+setup suggests a sender at a domain you have verified. Without such a domain use `onboarding@resend.dev`,
+from which Resend only sends to the address of your own account.
+
+**[Amazon SES](https://aws.amazon.com/ses)** needs the access key ID and the secret access key of an IAM
+user, and the region you use SES in. Give the user no more rights than these:
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    { "Effect": "Allow", "Action": ["ses:SendEmail", "ses:ListEmailIdentities"], "Resource": "*" }
+  ]
+}
+```
+
+`ses:ListEmailIdentities` is only for setup to suggest a sender, and you can leave it out. The sender
+must be verified in that region. As long as your account is in the SES sandbox, the recipient must be
+too.
 
 Sessions you start from then on are reported. To set up only some agents, name them, such as
 `asentry setup claude codex`. They are `claude`, `codex`, `agy`, and `opencode`.
@@ -69,6 +84,7 @@ private, as it has your API key: leave the directory out if you sync or publish 
 
 ```json
 {
+  "provider": "resend",
   "resend_key": "re_...",
   "from": "asentry <asentry@example.org>",
   "to": ["me@example.org"],
@@ -78,6 +94,8 @@ private, as it has your API key: leave the directory out if you sync or publish 
 }
 ```
 
+- `provider`: `resend`, or `ses`. The latter takes, instead of `resend_key`:
+  `"ses": { "access_key_id": "AKIA...", "secret_access_key": "...", "region": "us-east-1" }`
 - `events`: which events to report. `idle` is Claude Code's reminder that it has been waiting for you,
   which other agents don't have. There are also `start` and `end`.
 - `agents`: other events for one agent.
@@ -87,8 +105,8 @@ private, as it has your API key: leave the directory out if you sync or publish 
 ## Server
 
 The emails are sent by a server in the background, which starts by itself with the first event. It
-tries to send an email until that works, however long Resend or the network is down, or your settings
-are wrong. Only an email that Resend rejects as such is dropped. When an email doesn't come, `asentry
+tries to send an email until that works, however long the service or the network is down, or your settings
+are wrong. Only an email that the service rejects as such is dropped. When an email doesn't come, `asentry
 status` shows the last problem, and `asentry log` what became of each event.
 
 After a reboot the server starts with the next event. To have it start at login, so that what was

@@ -22,13 +22,14 @@ func TestStatus(t *testing.T) {
 	e.False(strings.Contains(out, "codex")) // the user doesn't have it
 
 	e.E(os.Mkdir(filepath.Join(e.home, ".codex"), 0o755))
-	e.must(key+"\n"+to+"\n\n", "setup")
+	e.must("\n"+key+"\n"+to+"\n\n", "setup")
 	e.hook(stop("private"))
 	e.next()
 	e.waitLog(": sent")
 
 	out = e.must("", "status")
-	e.Has(out, "Emails go to "+to+" from "+from+" .\nEvents to report: done, failed, permission, question, idle.")
+	e.Has(out, "Emails go to "+to+" from "+from+", with Resend.\n"+
+		"Events to report: done, failed, permission, question, idle.")
 	e.Has(out, "claude  set up        "+link)
 	e.Has(out, "codex   not approved  ")
 	e.Has(out, "claude  just now  done in /repos/app: sent")
@@ -49,7 +50,7 @@ func TestStatusProblem(t *testing.T) {
 	out := e.must("", "status")
 	e.Has(out, "The server runs. To be sent: 1 event.")
 	e.Has(out, "The last problem, just now: done in /repos/app: kept to try again: "+
-		"resend refuses to send: Something is wrong")
+		"resend: not allowed to send: Something is wrong")
 
 	var res struct {
 		Ready  bool

@@ -5,7 +5,7 @@ import (
 	"fmt"
 
 	"github.com/urfave/cli/v3"
-	"github.com/ysmood/asentry/pkg/resend"
+	"github.com/ysmood/asentry/pkg/mailer"
 )
 
 // The exit codes are documented in the README.
@@ -61,8 +61,8 @@ func hintOf(err error) string {
 		return hint.hint
 	case errors.Is(err, errNotReady):
 		return "Run: asentry setup"
-	case errors.Is(err, resend.ErrRefused):
-		return "Change resend_key, from, or to in asentry's config.json. Your keys and domains are at https://resend.com ."
+	case errors.Is(err, mailer.ErrRefused):
+		return "To change the key or the addresses, run: asentry setup --email"
 	default:
 		return ""
 	}

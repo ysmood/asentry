@@ -43,6 +43,7 @@ func TestLoadPartial(t *testing.T) {
 	g.E(err)
 
 	g.Eq(c.ResendKey, key)
+	g.Eq(c.Provider, config.Resend) // the only one there was
 	g.True(c.Ready())
 	g.True(c.IncludeText)
 	g.True(c.Selects("claude", event.Done))
@@ -80,6 +81,13 @@ func TestLoadRefusesMistakes(t *testing.T) {
 	_, err = config.Load(write(t, g, `{`))
 	g.Err(err)
 
+	_, err = config.Load(write(t, g, `{"provider": "pigeon"}`))
+	g.Has(err.Error(), `unknown provider "pigeon"`)
+
+	// The region becomes a part of the host the key is used with.
+	_, err = config.Load(write(t, g, `{"provider": "ses", "ses": {"region": "x.evil.example/"}}`))
+	g.Has(err.Error(), "isn't an AWS region")
+
 	for _, bad := range []string{`{"from": "me"}`, `{"to": ["me@b.c", "you"]}`} {
 		_, err = config.Load(write(t, g, bad))
 		g.Desc("%s", bad).Err(err)
@@ -92,7 +100,9 @@ func TestSave(t *testing.T) {
 	p := config.Paths{Home: t.TempDir()}
 
 	c := config.Default()
-	c.ResendKey, c.From, c.To = key, "a@b.c", []string{"d@e.f"}
+	c.Provider, c.From, c.To = config.SES, "a@b.c", []string{"d@e.f"}
+	c.SES = &config.SESAccess{AccessKeyID: "AKIA", SecretAccessKey: "s", Region: "eu-west-1"}
+	g.True(c.Ready())
 	c.ClaudeDirs = []string{"/somewhere"}
 	g.E(c.Save(p))
 
@@ -132,4 +142,20 @@ func TestHome(t *testing.T) {
 	p, err = config.New()
 	g.E(err)
 	g.Eq(p, config.Paths{Home: filepath.Join(home, "elsewhere")})
+}
+
+func TestReady(t *testing.T) {
+	g := got.T(t)
+	ready := config.Config{Provider: config.SES, From: "a@b.c", To: []string{"d@e.f"}}
+
+	g.False(ready.Ready())
+
+	ready.SES = &config.SESAccess{AccessKeyID: "AKIA", SecretAccessKey: "s"}
+	g.False(ready.Ready())
+
+	ready.SES.Region = "eu-west-1"
+	g.True(ready.Ready())
+
+	ready.Provider = config.Resend // whose key is missing
+	g.False(ready.Ready())
 }

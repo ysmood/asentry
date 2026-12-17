@@ -15,7 +15,7 @@ Not goals: acting on agents from an email, chat services, a terminal UI.
 
 ```
 Claude Code hook ─┐
-Codex hook ───────┼─> asentry hook AGENT ──> queue ──> asentry server ──> Resend
+Codex hook ───────┼─> asentry hook AGENT ──> queue ──> asentry server ──> Resend or SES
 agy hook ─────────┤   parse, select, queue   a file    one at a time,
 OpenCode plugin ──┘                          per event  until it works
 ```
@@ -55,7 +55,7 @@ before, so nothing is lost when the server or the machine goes down. The server 
 twice a second: there is no socket to set up, and a hook that finds the server running has nothing more
 to do.
 
-| Resend's answer | What happens |
+| The service's answer | What happens |
 | --- | --- |
 | Too many requests | Try again after as long as it asks |
 | Refuses the key, the sender or the recipient | Try again, forever |
@@ -66,9 +66,10 @@ The pause between tries doubles from a second to five minutes. It ends early whe
 as the network may be back, and when `config.json` changes, as you may have fixed it: the server reads
 the settings anew for every email. The same failure is logged once, not for every try.
 
-Each email is sent with the name of its file in the queue as an idempotency key. If an answer gets lost
-and asentry sends the email again within a day, Resend knows it and doesn't. As an email can come long
-after its event, it says when that was.
+An email can come long after its event, so it says when that was. If an answer gets lost, asentry sends
+the email again. Resend is given the name of its file in the queue as an idempotency key, so within a
+day it knows the email and doesn't. SES has nothing like that, so then the email arrives twice, which
+is better than not at all.
 
 ### Who starts the server
 
@@ -101,8 +102,15 @@ by the project, agent and host, and a link to asentry. An agent may write what a
 so HTML in it is left out, and an image becomes a link: a mail program would fetch the image by itself,
 which can be used to give something away.
 
-Resend needs no mail server or password of yours, only an API key, and a single HTTP request sends an
-email.
+### The services
+
+Resend and Amazon SES need no mail server or password of yours, only a key, and take an email with a
+single HTTP request. What asentry wants of one is in `pkg/mailer`: send an email, list what the user may
+send from, and tell apart a failure that may pass, one the user has to see to, and an email that is
+hopeless.
+
+AWS wants requests signed. `pkg/ses` does that itself, in some fifty lines, as AWS's SDK would be most of
+the program. Its tests compare the signatures with those of AWS's test suite and of the SDK.
 
 ### How the session went
 
@@ -199,7 +207,7 @@ A permission or a form is passed on after a second, unless it was answered by th
 
 ## Privacy
 
-The Resend API key is a secret: whoever has it can send emails as you. It is kept in `config.json`,
+The key to the service is a secret: whoever has it can send emails as you. It is kept in `config.json`,
 which only you can read, isn't shown as you type it, and no error or log line repeats it.
 
 The log has what happened, in which directory, and what became of it, but nothing an agent wrote. The
@@ -209,7 +217,7 @@ is queued, so it is neither stored nor sent.
 ## Testing
 
 The end-to-end tests in `pkg/app` run the real binary against a local server that stands in for
-Resend. The payloads in the tests follow what the real programs sent when asentry was tried with
+Resend and SES. The payloads in the tests follow what the real programs sent when asentry was tried with
 them: Claude Code 2.1.349, Codex 0.177.4, agy 1.5.32 and OpenCode 2.6.0. Those of Claude Code's
 permissions, questions and idling, and of agy's failures, follow the documentation instead.
 

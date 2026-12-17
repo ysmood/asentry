@@ -13,8 +13,8 @@ import (
 
 	"github.com/ysmood/asentry/pkg/config"
 	"github.com/ysmood/asentry/pkg/event"
+	"github.com/ysmood/asentry/pkg/mailer"
 	"github.com/ysmood/asentry/pkg/queue"
-	"github.com/ysmood/asentry/pkg/resend"
 	"github.com/ysmood/asentry/pkg/server"
 	"github.com/ysmood/got"
 )
@@ -150,7 +150,7 @@ func TestSendsInOrderAndAsTheyCome(t *testing.T) {
 	f.waitSent(want...)
 	f.wait(func() bool { return f.queued() == 0 })
 
-	// Each has an id of its own, by which Resend knows one it got before.
+	// Each has an id of its own, by which a service can know one it got before.
 	f.Len(slices.Compact(slices.Sorted(slices.Values(f.ids))), len(want))
 }
 
@@ -160,7 +160,7 @@ func TestTriesForever(t *testing.T) {
 
 	f := setup(t, func(n int) error {
 		if n < fails {
-			return &resend.RetryError{Err: errDown}
+			return &mailer.RetryError{Err: errDown}
 		}
 
 		return nil
@@ -192,7 +192,7 @@ func TestTriesAgainOnceThingsChange(t *testing.T) {
 
 	f := setup(t, func(int) error {
 		if v, _ := broken.Load("is"); v == true {
-			return resend.ErrRefused
+			return mailer.ErrRefused
 		}
 
 		return nil
@@ -211,13 +211,13 @@ func TestTriesAgainOnceThingsChange(t *testing.T) {
 	f.waitSent("a", "b")
 }
 
-// The wait Resend asks for is kept to, also when something changes.
+// The wait a service asks for is kept to, also when something changes.
 func TestWaitsAsAsked(t *testing.T) {
 	const asked = 200 * time.Millisecond
 
 	f := setup(t, func(n int) error {
 		if n == 0 {
-			return &resend.RetryError{After: asked, Err: errDown}
+			return &mailer.RetryError{After: asked, Err: errDown}
 		}
 
 		return nil
@@ -238,7 +238,7 @@ func TestWaitsAsAsked(t *testing.T) {
 func TestDropsHopeless(t *testing.T) {
 	f := setup(t, func(n int) error {
 		if n == 0 {
-			return &resend.RejectedError{Err: errors.New("no subject")}
+			return &mailer.RejectedError{Err: errors.New("no subject")}
 		}
 
 		return nil
@@ -254,7 +254,7 @@ func TestDropsHopeless(t *testing.T) {
 }
 
 // What an event is completed with stays the same, however often it is tried and
-// by how many servers: Resend wouldn't know it again otherwise.
+// by how many servers: a service wouldn't know it again otherwise.
 func TestPreparesOnce(t *testing.T) {
 	var up sync.Map
 

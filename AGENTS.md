@@ -11,7 +11,7 @@ go test ./...
 ```
 
 `pkg/app` drives the real binary as an agent and a user do, against a local server that stands in
-for Resend. Build those tests on the harness in `pkg/app/harness_test.go` (`setup`, `env`): it builds
+for Resend and SES. Build those tests on the harness in `pkg/app/harness_test.go` (`setup`, `env`): it builds
 the binary once and gives each test a home of its own. Two rules keep the suite fast and non-flaky:
 never mutate this process's environment (it forbids parallel tests; hand it to children through their
 own env), and wait for what asentry did (`env.next`, `env.waitLog`) rather than on a timer.
@@ -34,7 +34,7 @@ the background, from its transcript (`pkg/settle`).
 OpenCode loads a copy of `pkg/agent/opencode.js` for every directory it has open, and gives each all the
 events. The plugin decides only what needs OpenCode for that; what to make of an event is for Go.
 
-The Resend API key is a secret. Keep it out of errors, logs and test output.
+The keys of Resend and AWS are secrets. Keep them out of errors, logs and test output.
 
 ## Linting
 
