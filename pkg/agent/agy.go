@@ -117,6 +117,7 @@ type agyPayload struct {
 	TerminationReason  string   `json:"terminationReason"`
 	Error              string   `json:"error"`
 	ModelName          string   `json:"modelName"`
+	LastUserInput      string   `json:"lastUserInput"`
 	ToolCall           struct { // of PreToolUse
 		Name string          `json:"name"`
 		Args json.RawMessage `json:"args"`
@@ -157,7 +158,8 @@ func (a *Agy) Parse(payload []byte) (event.Event, bool, error) {
 		}
 	case onSessionStart:
 		if !subagent {
-			e.Kind = event.Start
+			// It starts with the first prompt, before the transcript has that.
+			e.Kind, e.SessionName = event.Start, promptName(agyPrompt(p.LastUserInput))
 		}
 	}
 

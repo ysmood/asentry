@@ -56,6 +56,8 @@ func TestAgyParse(t *testing.T) {
 			{"is_multi_select": false, "options": ["Tea", "Coffee"], "question": "Tea or coffee?"}]}}}`,
 			event.Event{Kind: event.Question, Text: "**Tea or coffee?**\n- Tea\n- Coffee"}},
 		{`{"hookEventName": "SessionStart"}`, event.Event{Kind: event.Start}},
+		{`{"hookEventName": "SessionStart", "lastUserInput": "Fix the login\nIt fails."}`,
+			event.Event{Kind: event.Start, SessionName: "Fix the login"}},
 	} {
 		e, ok, err := a.Parse([]byte(strings.ReplaceAll(tc.payload, "TRANSCRIPT", transcript)))
 		g.Desc("%s", tc.payload).E(err)

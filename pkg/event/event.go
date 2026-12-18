@@ -81,8 +81,8 @@ type Event struct {
 	// from there (see agent.Meter).
 	Stats      *Stats `json:"stats,omitempty"`
 	Transcript string `json:"transcript,omitempty"`
-	// Program is where the agent's program is, for an agent that is asked for the
-	// session's name later (see agent.Titler).
+	// Program is where the agent's program is, for an agent that is run to ask it
+	// for the session's name later (see agent.Runner).
 	Program string `json:"program,omitempty"`
 	// Redacted is whether Redact was called, for what is read from the Transcript
 	// later.

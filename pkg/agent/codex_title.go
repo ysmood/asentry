@@ -15,7 +15,7 @@ import (
 	"github.com/ysmood/asentry/pkg/version"
 )
 
-// Program implements Titler.
+// Program implements Runner.
 func (c *Codex) Program() string {
 	if path, err := exec.LookPath(c.Name()); err == nil && filepath.IsAbs(path) {
 		return path

@@ -151,11 +151,17 @@ type Meter interface {
 type Titler interface {
 	Agent
 
+	// Title is what e's session is called, empty when it has no name.
+	Title(ctx context.Context, e event.Event) (string, error)
+}
+
+// Runner is an agent whose program is run to ask it something later.
+type Runner interface {
+	Agent
+
 	// Program is where the agent's program is, empty when it can't be found. Only a
 	// hook can tell, as the server needn't have the user's PATH.
 	Program() string
-	// Title is what e's session is called, empty when it has no name.
-	Title(ctx context.Context, e event.Event) (string, error)
 }
 
 // openingTag is a tag at the start of a text.

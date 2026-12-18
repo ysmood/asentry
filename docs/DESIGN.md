@@ -102,7 +102,7 @@ What happened is the first thing in the body, which mail programs show beside th
 | --- | --- |
 | Claude Code | The one you gave it, or else the one Claude Code did, from the transcript |
 | Codex | Its title, which Codex is asked for, or else the first line of the first prompt |
-| agy | The first line of the first prompt. Its own name for one comes after the first turn, too late |
+| agy | Its title, from the file agy keeps it in, or else the first line of the first prompt |
 | OpenCode | Its title, from the plugin |
 
 Claude Code's is the first line of the first prompt too when it has no other. Where there is nothing to go by,
@@ -114,6 +114,11 @@ session have the name of the first one, which is kept in `~/.config/asentry/name
 Codex keeps its titles in a database whose format isn't documented. So the server asks `codex app-server`
 with `thread/read`, once per session, as Codex's editor extensions do. That runs Codex, which the server may
 not find with the little a service manager gives it as `PATH`, so the hook notes where it is.
+
+agy keeps a session's title in a file of its own, `annotations/<id>.pbtxt` beside its `brain`, whose format
+isn't documented either. It asks a model for the title when the first prompt is sent, which is when the
+session starts for its hooks, so the server waits for the file until 3 seconds after the event. A session
+run with `--print` never gets one.
 
 The body is the agent's Markdown as HTML, and as it is for mail programs that show only text, followed
 by the project, agent and host, and a link to asentry. An agent may write what a web page told it to,

@@ -56,7 +56,7 @@ func (a *Agy) Measure(e *event.Event) error {
 		if l.Type == "USER_INPUT" {
 			turns.begin(l.CreatedAt)
 
-			// The names agy gives sessions are in a database of its own.
+			// For a session agy gave no name (see Title).
 			if e.SessionName == "" {
 				e.SessionName = promptName(agyPrompt(l.Content))
 			}
