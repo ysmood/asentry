@@ -28,8 +28,8 @@ asentry service install # start the server at login, see below
 asentry remove          # stop reporting, your settings stay
 ```
 
-Setup asks which service should send the emails, for a key to it, and for the addresses to send them to
-and from. To change any of that later, run `asentry setup --email`.
+Setup asks what should send the emails, a service or a mail server you have an account with, for a key
+or a password to it, and for the addresses to send them to and from. To change any of that later, run `asentry setup --email`.
 
 **[Resend](https://resend.com)** needs an [API key](https://resend.com/api-keys). If it has full access,
 setup suggests a sender at a domain you have verified. Without such a domain use `onboarding@resend.dev`,
@@ -50,6 +50,13 @@ user, and the region you use SES in. Give the user no more rights than these:
 `ses:ListEmailIdentities` is only for setup to suggest a sender, and you can leave it out. The sender
 must be verified in that region. As long as your account is in the SES sandbox, the recipient must be
 too.
+
+**A mail server**, such as the one of your own mail account, needs what a mail program is given to
+send with: its name, with the port if that isn't 587, and your user name and password. Some services,
+such as Gmail, want an app password made for the program instead of your own. The connection uses TLS
+from the start on port 465, and STARTTLS on any other, without which nothing is sent. Only to a server
+on the machine itself, like `localhost:25`, is it not encrypted. Most servers send only from your own
+address, which setup suggests when that is your user name.
 
 Sessions you start from then on are reported. To set up only some agents, name them, such as
 `asentry setup claude codex`. They are `claude`, `codex`, `agy`, and `opencode`.
@@ -80,7 +87,7 @@ while it is running. A permission that is answered within a second, as with `--a
 ## Settings
 
 They are in `~/.config/asentry/config.json`, and changes apply to the next event. Keep the file
-private, as it has your API key: leave the directory out if you sync or publish your `~/.config`.
+private, as it has your API key or password: leave the directory out if you sync or publish your `~/.config`.
 
 ```json
 {
@@ -95,8 +102,10 @@ private, as it has your API key: leave the directory out if you sync or publish 
 }
 ```
 
-- `provider`: `resend`, or `ses`. The latter takes, instead of `resend_key`:
+- `provider`: `resend`, `ses`, or `smtp` for a mail server. Instead of `resend_key`, the latter two take:
   `"ses": { "access_key_id": "AKIA...", "secret_access_key": "...", "region": "us-east-1" }`
+  `"smtp": { "host": "smtp.example.org", "port": 587, "username": "me@example.org", "password": "..." }`
+  A mail server can also have `"security"`, to say that it is `tls`, `starttls` or `none` whatever the port.
 - `events`: which events to report. `idle` is Claude Code's reminder that it has been waiting for you,
   which other agents don't have. There are also `start` and `end`.
 - `agents`: other events for one agent.

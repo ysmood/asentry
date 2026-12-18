@@ -12,6 +12,7 @@ import (
 	"github.com/ysmood/asentry/pkg/event"
 	"github.com/ysmood/asentry/pkg/fsx"
 	"github.com/ysmood/asentry/pkg/ses"
+	"github.com/ysmood/asentry/pkg/smtp"
 )
 
 // EnvResendURL and EnvSESURL have asentry use other APIs than the real ones, for
@@ -25,17 +26,21 @@ const (
 const (
 	Resend = "resend"
 	SES    = "ses"
+	SMTP   = "smtp"
 )
 
 // Config is the user's settings.
 type Config struct {
-	// Provider is the service that sends the emails: Resend or SES.
+	// Provider is the service that sends the emails: Resend, SES, or SMTP for a mail
+	// server.
 	Provider string `json:"provider"`
 	// ResendKey is the user's API key of Resend. It is a secret: never print or
 	// log it.
 	ResendKey string `json:"resend_key,omitempty"`
 	// SES is the user's access to Amazon SES.
 	SES *SESAccess `json:"ses,omitempty"`
+	// SMTP is the user's access to a mail server.
+	SMTP *SMTPAccess `json:"smtp,omitempty"`
 	// From is the address emails come from, which the service must allow, and
 	// To the addresses they go to. Each may have a name, as in "Me <me@x.org>".
 	From string   `json:"from"`
@@ -60,6 +65,19 @@ type SESAccess struct {
 	AccessKeyID     string `json:"access_key_id"`
 	SecretAccessKey string `json:"secret_access_key"`
 	Region          string `json:"region"`
+}
+
+// SMTPAccess is a mail server, and the user's account with it. The password is a
+// secret: never print or log it.
+type SMTPAccess struct {
+	Host string `json:"host"`
+	Port int    `json:"port"`
+	// Username is empty for a server that asks for none.
+	Username string `json:"username,omitempty"`
+	Password string `json:"password,omitempty"`
+	// Security is how the connection is kept private: smtp.TLS, smtp.StartTLS or
+	// smtp.None. When empty, see smtp.SecurityOf.
+	Security string `json:"security,omitempty"`
 }
 
 // Agent is the settings of one agent.
@@ -122,6 +140,8 @@ func (c Config) HasKey() bool {
 		return c.ResendKey != ""
 	case SES:
 		return c.SES != nil && c.SES.AccessKeyID != "" && c.SES.SecretAccessKey != "" && c.SES.Region != ""
+	case SMTP:
+		return c.SMTP != nil && c.SMTP.Host != "" && c.SMTP.Port != 0
 	}
 
 	return false
@@ -134,6 +154,25 @@ func (c Config) Selects(agent string, k event.Kind) bool {
 	}
 
 	return slices.Contains(c.Events, k)
+}
+
+// check finds what a mail server can't be reached with.
+func (a *SMTPAccess) check() error {
+	const maxPort = 65535
+
+	if a == nil {
+		return nil
+	}
+
+	if err := smtp.CheckHost(a.Host); err != nil && a.Host != "" {
+		return err
+	}
+
+	if a.Port < 0 || a.Port > maxPort {
+		return fmt.Errorf("%d isn't a port", a.Port)
+	}
+
+	return smtp.CheckSecurity(a.Security)
 }
 
 // CheckAddress says what is wrong with an email address.
@@ -158,8 +197,12 @@ func (c Config) check() error {
 		}
 	}
 
-	if !slices.Contains([]string{"", Resend, SES}, c.Provider) {
-		return fmt.Errorf("unknown provider %q, it must be %s or %s", c.Provider, Resend, SES)
+	if !slices.Contains([]string{"", Resend, SES, SMTP}, c.Provider) {
+		return fmt.Errorf("unknown provider %q, it must be %s, %s or %s", c.Provider, Resend, SES, SMTP)
+	}
+
+	if err := c.SMTP.check(); err != nil {
+		return err
 	}
 
 	// It becomes a part of the URL the key is used with.

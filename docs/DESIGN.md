@@ -15,7 +15,7 @@ Not goals: acting on agents from an email, chat services, a terminal UI.
 
 ```
 Claude Code hook ─┐
-Codex hook ───────┼─> asentry hook AGENT ──> queue ──> asentry server ──> Resend or SES
+Codex hook ───────┼─> asentry hook AGENT ──> queue ──> asentry server ──> Resend, SES or a mail server
 agy hook ─────────┤   parse, select, queue   a file    one at a time,
 OpenCode plugin ──┘                          per event  until it works
 ```
@@ -68,8 +68,9 @@ the settings anew for every email. The same failure is logged once, not for ever
 
 An email can come long after its event, so it says when that was. If an answer gets lost, asentry sends
 the email again. Resend is given the name of its file in the queue as an idempotency key, so within a
-day it knows the email and doesn't. SES has nothing like that, so then the email arrives twice, which
-is better than not at all.
+day it knows the email and doesn't. SES and mail servers have nothing like that, so then the email
+arrives twice, which is better than not at all. To a mail server both have the same `Message-ID`, by which
+some tell.
 
 ### Who starts the server
 
@@ -145,6 +146,15 @@ hopeless.
 
 AWS wants requests signed. `pkg/ses` does that itself, in some fifty lines, as AWS's SDK would be most of
 the program. Its tests compare the signatures with those of AWS's test suite and of the SDK.
+
+A mail server of the user's own, with SMTP, is for who has a mail account and wants no other service
+(`pkg/smtp`). It is a password in the settings instead of a key that can only send, which is why it isn't
+the first choice. The password is only ever sent encrypted, to a server whose certificate holds: with TLS
+from the start on port 465 and STARTTLS elsewhere, and if a server doesn't offer that, nothing is sent, as
+someone on the way could have made it seem so. The exception is a server on the machine itself, which
+nothing leaves. A mail server answers in codes: one from 400 may pass, one from 500 won't, which is the
+user's to see to when it is about who they are or the sender, and the email's fault otherwise. It can't
+tell what the user may send from, but most take the address that is the user name.
 
 ### How the session went
 
@@ -252,7 +262,7 @@ is queued, so it is neither stored nor sent. Nor is the name of the session, as 
 ## Testing
 
 The end-to-end tests in `pkg/app` run the real binary against a local server that stands in for
-Resend and SES. The payloads in the tests follow what the real programs sent when asentry was tried with
+Resend and SES, and a mail server of their own (`pkg/smtp/smtptest`). The payloads in the tests follow what the real programs sent when asentry was tried with
 them: Claude Code 2.1.349, Codex 0.177.4, agy 1.5.32 and OpenCode 2.6.0. Those of Claude Code's
 permissions, questions and idling, and of agy's failures, follow the documentation instead.
 

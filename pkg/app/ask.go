@@ -6,18 +6,23 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"os"
+	"strconv"
 	"strings"
 
 	"github.com/ysmood/asentry/pkg/config"
 	"github.com/ysmood/asentry/pkg/mailer"
 	"github.com/ysmood/asentry/pkg/resend"
 	"github.com/ysmood/asentry/pkg/ses"
+	"github.com/ysmood/asentry/pkg/smtp"
 	"golang.org/x/term"
 )
 
 // providerNames is what the services call themselves.
-var providerNames = map[string]string{config.Resend: "Resend", config.SES: "Amazon SES"}
+var providerNames = map[string]string{
+	config.Resend: "Resend", config.SES: "Amazon SES", config.SMTP: "your mail server",
+}
 
 // asker asks the user for what the settings lack.
 type asker struct {
@@ -67,7 +72,8 @@ func (a *App) askEmail(ctx context.Context, c *config.Config) error {
 // key asks which service to use, and for the key to it.
 func (q *asker) key(c *config.Config) error {
 	if c.Provider == "" {
-		q.infof("The emails can be sent with:\n  1. Resend, https://resend.com\n  2. Amazon SES, https://aws.amazon.com/ses")
+		q.infof("The emails can be sent with:\n  1. Resend, https://resend.com\n" +
+			"  2. Amazon SES, https://aws.amazon.com/ses\n  3. A mail server you have an account with, by SMTP")
 
 		answer, err := q.text("Which one", "1")
 		if err != nil {
@@ -79,13 +85,18 @@ func (q *asker) key(c *config.Config) error {
 			c.Provider = config.Resend
 		case "2", config.SES:
 			c.Provider = config.SES
+		case "3", config.SMTP:
+			c.Provider = config.SMTP
 		default:
-			return fmt.Errorf("%q is neither 1 nor 2", answer)
+			return fmt.Errorf("%q is none of 1, 2 and 3", answer)
 		}
 	}
 
-	if c.Provider == config.SES {
+	switch c.Provider {
+	case config.SES:
 		return q.sesKey(c)
+	case config.SMTP:
+		return q.smtpKey(c)
 	}
 
 	q.infof("Create an API key at https://resend.com/api-keys .")
@@ -137,14 +148,60 @@ func (q *asker) sesKey(c *config.Config) error {
 	return ses.CheckRegion(region)
 }
 
+func (q *asker) smtpKey(c *config.Config) error {
+	q.infof("It takes what a mail program is given to send with. Some services, such as Gmail, want a\n" +
+		"password made for the program, an app password, instead of your own.")
+
+	server, err := q.text("SMTP server, with :port if it isn't "+strconv.Itoa(smtp.DefaultPort), "")
+	if err != nil {
+		return err
+	}
+
+	a := &config.SMTPAccess{Host: server, Port: smtp.DefaultPort}
+
+	if host, port, err := net.SplitHostPort(server); err == nil {
+		if a.Port, err = strconv.Atoi(port); err != nil || a.Port < 1 {
+			return fmt.Errorf("%q isn't a port", port)
+		}
+
+		a.Host = host
+	}
+
+	if err := smtp.CheckHost(a.Host); err != nil {
+		return err
+	}
+
+	if a.Username, err = q.text("User name, if the server asks for one", ""); err != nil {
+		return err
+	}
+
+	if a.Username != "" {
+		if a.Password, err = q.secret("Password"); err != nil {
+			return err
+		}
+
+		if a.Password == "" {
+			return errors.New("no password was given")
+		}
+	}
+
+	c.SMTP = a
+
+	return nil
+}
+
 // suggestFrom is an address the user can send from: at a domain of their own if
 // they have one. Empty when there is none, or that can't be told.
 func (q *asker) suggestFrom(ctx context.Context, c config.Config) (string, error) {
 	senders, err := mailerOf(c).Senders(ctx)
 	if errors.Is(err, mailer.ErrRefused) {
 		hint := "Copy a key again, or create one, at https://resend.com/api-keys ."
-		if c.Provider == config.SES {
+
+		switch c.Provider {
+		case config.SES:
 			hint = "Check the access key ID and the secret, or create another key, at https://console.aws.amazon.com/iam ."
+		case config.SMTP:
+			hint = "Check the server, the user name and the password, which may have to be an app password."
 		}
 
 		return "", &hintError{err, hint}
@@ -165,7 +222,10 @@ func (q *asker) suggestFrom(ctx context.Context, c config.Config) (string, error
 		q.infof("From %s, Resend only sends to the address of your own account.", resend.TestDomain)
 
 		return "asentry <onboarding@" + resend.TestDomain + ">", nil
-	case err == nil:
+	case c.Provider == config.SMTP && err != nil:
+		// Which a typo does too.
+		q.infof("The mail server can't be reached now: %v", err)
+	case c.Provider == config.SES && err == nil:
 		q.infof("SES has no verified domain or address of yours in %s to send from yet.", c.SES.Region)
 	}
 

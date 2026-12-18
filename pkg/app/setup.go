@@ -82,7 +82,7 @@ func loadFor(cmd *cli.Command) (config.Paths, config.Config, error) {
 	}
 
 	if cmd.Bool(emailFlag) {
-		c.Provider, c.ResendKey, c.SES, c.From, c.To = "", "", nil, "", nil
+		c.Provider, c.ResendKey, c.SES, c.SMTP, c.From, c.To = "", "", nil, nil, "", nil
 	}
 
 	return p, c, nil

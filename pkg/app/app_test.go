@@ -96,7 +96,10 @@ func TestSetupRefuses(t *testing.T) {
 		args        []string
 	}{
 		{"", "no API key was given", nil},
-		{"3\n", `"3" is neither 1 nor 2`, nil},
+		{"4\n", `"4" is none of 1, 2 and 3`, nil},
+		{"3\n\n", `"" isn't the name of a mail server`, nil},
+		{"3\nsmtp.example.org:mail\n", `"mail" isn't a port`, nil},
+		{"smtp\n127.0.0.1:1\n" + to + "\n", "no password was given", nil},
 		{"1\nre_wrong\n", "resend: not allowed to send: API key is invalid\nCopy a key again", nil},
 		{"\n" + key + "\n", "no email address was given", nil},
 		{"\n" + key + "\nme\n", `"me" isn't an email address`, nil},

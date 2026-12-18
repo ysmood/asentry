@@ -88,6 +88,16 @@ func TestLoadRefusesMistakes(t *testing.T) {
 	_, err = config.Load(write(t, g, `{"provider": "ses", "ses": {"region": "x.evil.example/"}}`))
 	g.Has(err.Error(), "isn't an AWS region")
 
+	// The host is what the password is sent to.
+	for smtp, want := range map[string]string{
+		`{"host": "smtp.example.org/x", "port": 587}`:                    "isn't the name of a mail server",
+		`{"host": "smtp.example.org", "port": 70000}`:                    "70000 isn't a port",
+		`{"host": "smtp.example.org", "port": 587, "security": "maybe"}`: `unknown security "maybe"`,
+	} {
+		_, err = config.Load(write(t, g, `{"provider": "smtp", "smtp": `+smtp+`}`))
+		g.Desc("%s", smtp).Has(err.Error(), want)
+	}
+
 	for _, bad := range []string{`{"from": "me"}`, `{"to": ["me@b.c", "you"]}`} {
 		_, err = config.Load(write(t, g, bad))
 		g.Desc("%s", bad).Err(err)
@@ -158,4 +168,14 @@ func TestReady(t *testing.T) {
 
 	ready.Provider = config.Resend // whose key is missing
 	g.False(ready.Ready())
+
+	// A mail server may ask for nobody.
+	ready.Provider = config.SMTP
+	g.False(ready.Ready())
+
+	ready.SMTP = &config.SMTPAccess{Host: "localhost"}
+	g.False(ready.Ready())
+
+	ready.SMTP.Port = 25
+	g.True(ready.Ready())
 }

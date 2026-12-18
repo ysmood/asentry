@@ -25,6 +25,7 @@ import (
 	"github.com/ysmood/asentry/pkg/server"
 	"github.com/ysmood/asentry/pkg/service"
 	"github.com/ysmood/asentry/pkg/ses"
+	"github.com/ysmood/asentry/pkg/smtp"
 )
 
 // The flags of server.
@@ -230,10 +231,16 @@ func send(ctx context.Context, c config.Config, id string, e event.Event) error 
 // mailerOf is the service that sends the emails, for settings that have a key for
 // one.
 func mailerOf(c config.Config) mailer.Mailer {
-	if c.Provider == config.SES {
+	switch c.Provider {
+	case config.SES:
 		return &ses.Client{
 			KeyID: c.SES.AccessKeyID, Secret: c.SES.SecretAccessKey, Region: c.SES.Region,
 			URL: os.Getenv(config.EnvSESURL),
+		}
+	case config.SMTP:
+		return &smtp.Client{
+			Host: c.SMTP.Host, Port: c.SMTP.Port, Username: c.SMTP.Username, Password: c.SMTP.Password,
+			Security: c.SMTP.Security,
 		}
 	}
 
