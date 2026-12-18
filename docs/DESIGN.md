@@ -123,9 +123,10 @@ run with `--print` never gets one.
 
 The body is the agent's Markdown as HTML, and as it is for mail programs that show only text, followed
 by one line in small print with the project, the agent, how the session went, the host and the time, and
-a link to asentry. It is one line and small because it is seldom what the email is read for, and Gmail has
-nothing to fold it with: not `<details>`, nor what Gmail hides of a reply. Only what went wrong, the error
-of a failed turn, is shown as large as the rest. An agent may write what a web page told it to,
+a link to asentry. Above the line, as large as the message, is a link to the session's page when it has
+one (see [Claude Code](#claude-code)). The line is one line and small because it is seldom what the email
+is read for, and Gmail has nothing to fold it with: not `<details>`, nor what Gmail hides of a reply. Only
+what went wrong, the error of a failed turn, is shown as large as the rest. An agent may write what a web page told it to,
 so HTML in it is left out, and an image becomes a link: a mail program would fetch the image by itself,
 which can be used to give something away.
 
@@ -210,6 +211,13 @@ as on Windows without developer mode, it is copied.
 
 Accounts are told apart by `CLAUDE_CONFIG_DIR`. A hook's payload has the path of the transcript, which
 is in the account's directory, so a message can say which account it is from when there are several.
+
+A session that is at claude.ai too has a page there, `https://claude.ai/code/session_...`, which an email
+links to. Claude Code tells a hook the id in `CLAUDE_CODE_BRIDGE_SESSION_ID` when Remote Control is on, and
+in `CLAUDE_CODE_REMOTE_SESSION_ID` in the cloud. It doesn't tell the hooks of a session started from its
+app. For those the id is in the note Claude Code keeps of each session that runs, `sessions/<pid>.json` in
+its config directory, whose format isn't documented. The note is gone when the session ends, so the hook
+reads it, not the server. The other agents have no page that asentry knows the address of.
 
 ### Codex
 

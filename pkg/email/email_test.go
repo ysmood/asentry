@@ -103,6 +103,35 @@ Routed by asentry: https://github.com/ysmood/asentry
 	g.Has(m.HTML, `color: #57606a"><a href=`)
 }
 
+// A session that has a page can be opened from the email, under what the agent
+// wrote and above the small print.
+func TestLink(t *testing.T) {
+	g := got.T(t)
+
+	const page = "https://claude.ai/code/session_01AbCdEf"
+
+	m, err := email.Render(event.Event{
+		Agent: "codex", Kind: event.Failed, Text: "It broke.", Error: "rate_limit", Link: page,
+	})
+	g.E(err)
+	g.Has(m.Text, "It broke.\n\nOpen the session: "+page+"\n\n-- \nError: rate_limit\nCodex\n")
+
+	link := `<p style="margin-top: 24px"><a href="` + page + `" style="color: #0969da">Open the session</a></p>`
+	g.Has(m.HTML, link)
+	g.Gt(strings.Index(m.HTML, link), strings.Index(m.HTML, "<td>rate_limit</td>"))
+	g.Lt(strings.Index(m.HTML, link), strings.Index(m.HTML, ">Codex · "))
+
+	// An event is read from a file, and a link is for people to click.
+	for _, bad := range []string{
+		"", "http://claude.ai/code/session_1", "javascript:alert(1)", "https:///x", "claude.ai/code/session_1",
+		"https://claude.ai/\nBcc: x@example.org", "file:///etc/passwd",
+	} {
+		m, err := email.Render(event.Event{Kind: event.Done, Text: "Done.", Link: bad})
+		g.E(err)
+		g.Desc("%s", bad).False(strings.Contains(m.Text+m.HTML, "Open the session"))
+	}
+}
+
 // What an agent writes may be what a page it read told it to.
 func TestBodyIsHarmless(t *testing.T) {
 	g := got.T(t)

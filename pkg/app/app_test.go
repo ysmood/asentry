@@ -329,6 +329,28 @@ func TestHookStats(t *testing.T) {
 	e.Eq(strings.Contains(e.log(), "stats:"), false)
 }
 
+// A session of Claude Code that is at claude.ai too, as it tells its hooks, can
+// be opened from the email.
+func TestHookLink(t *testing.T) {
+	e := setup(t)
+	e.configure(config.Default())
+
+	e.hook(stop(passed))
+	e.False(strings.Contains(e.next().Text, "Open the session"))
+
+	e.vars = []string{"CLAUDE_CODE_BRIDGE_SESSION_ID=session_01AbCdEf"}
+	e.hook(stop(passed))
+
+	m := e.next()
+	e.Has(m.Text, passed+"\n\nOpen the session: https://claude.ai/code/session_01AbCdEf\n\n-- \n")
+	e.Has(m.HTML, `<a href="https://claude.ai/code/session_01AbCdEf" style="color: #0969da">Open the session</a>`)
+
+	// One that runs in the cloud calls itself otherwise.
+	e.vars = []string{"CLAUDE_CODE_REMOTE_SESSION_ID=cse_01XyZ"}
+	e.hook(stop(passed))
+	e.Has(e.next().Text, "Open the session: https://claude.ai/code/session_01XyZ\n")
+}
+
 // Claude Code raises a question first as a tool call, then as a notification.
 func TestHookReportsAWaitOnce(t *testing.T) {
 	e := setup(t)

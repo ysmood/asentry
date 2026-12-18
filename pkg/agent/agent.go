@@ -238,6 +238,10 @@ type Env struct {
 	Exe string
 	// ClaudeDir is where $CLAUDE_CONFIG_DIR says Claude Code's config is.
 	ClaudeDir string
+	// ClaudeWeb is what $CLAUDE_CODE_BRIDGE_SESSION_ID or, in the cloud,
+	// $CLAUDE_CODE_REMOTE_SESSION_ID says the session is called at claude.ai. A
+	// hook has it from Claude Code.
+	ClaudeWeb string
 	// ClaudeDirs are more such directories, that the user named.
 	ClaudeDirs []string
 	// CodexHome is where $CODEX_HOME says Codex's files are.

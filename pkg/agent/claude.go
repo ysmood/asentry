@@ -254,6 +254,7 @@ func (c *Claude) Parse(payload []byte) (event.Event, bool, error) {
 		Session: p.SessionID,
 		Dir:     p.Cwd,
 		Account: c.account(p.TranscriptPath),
+		Link:    c.page(p.SessionID, p.TranscriptPath),
 		Stats:   &event.Stats{Model: p.Model, Effort: p.Effort.Level, Window: p.ContextWindow.Size},
 
 		Transcript: p.TranscriptPath,

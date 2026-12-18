@@ -62,6 +62,9 @@ type Event struct {
 	SessionName string `json:"session_name,omitempty"`
 	// Dir is the directory the agent works in.
 	Dir string `json:"dir,omitempty"`
+	// Link is the address of a page where the session can be opened, empty when
+	// it has none.
+	Link string `json:"link,omitempty"`
 	// Account names which of the agent's accounts it was, empty when there is
 	// only one.
 	Account string `json:"account,omitempty"`

@@ -5,7 +5,8 @@ turn or a question waiting for you. It supports Claude Code, Codex, Antigravity 
 OpenCode 2.
 
 The subject has the project and the session, such as `[app] Fix the login #1a2b3c4d`, so your mail program
-makes one conversation of each session. The email has what happened and the agent's whole message. Under
+makes one conversation of each session. The email has what happened and the agent's whole message, then a
+link to open the session if it has a page, as a session of Claude Code has that is at claude.ai too. Under
 that is a line in small print with the rest: the project's directory, the agent, the model and its effort
 level, how full its context is, the time and cost of the last turn and of the whole session, the host and
 the time.
@@ -67,6 +68,10 @@ Sessions you start from then on are reported. To set up only some agents, name t
 Setup adds a plugin to the `skills` directory of each account it finds: `~/.claude`, every
 `~/.claude-*`, and `$CLAUDE_CONFIG_DIR`. Claude's settings aren't touched. Run setup again after adding
 an account, and name one that is elsewhere with `asentry setup --claude-dir DIR`.
+
+An email has a link to open the session at claude.ai, in a browser or the Claude app, when the session is
+there too: one that has [Remote Control](https://code.claude.com/docs/en/remote-control) on, was started
+from the desktop app or claude.ai, or runs in the cloud.
 
 ### Codex
 

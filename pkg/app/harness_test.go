@@ -88,6 +88,8 @@ type env struct {
 	paths    config.Paths
 	url      string
 	messages chan mailer.Email
+	// vars are what else is in the environment of asentry, like NAME=value.
+	vars []string
 	// status is what Resend answers, 200 when 0.
 	status atomic.Int64
 	// sendOnly is whether the keys are good for nothing but sending.
@@ -274,6 +276,7 @@ func (e *env) run(stdin string, args ...string) (string, int) {
 	for _, kv := range os.Environ() {
 		switch name, _, _ := strings.Cut(kv, "="); name {
 		case "HOME", "USERPROFILE", "CLAUDE_CONFIG_DIR", "CODEX_HOME", "OPENCODE_CONFIG_DIR", "XDG_CONFIG_HOME",
+			"CLAUDE_CODE_BRIDGE_SESSION_ID", "CLAUDE_CODE_REMOTE_SESSION_ID",
 			config.EnvHome, config.EnvResendURL, config.EnvSESURL,
 			config.EnvDirectServer:
 		default:
@@ -286,6 +289,7 @@ func (e *env) run(stdin string, args ...string) (string, int) {
 		config.EnvSESURL+"="+e.url,
 		// Nothing is left with the service manager of whoever runs the tests.
 		config.EnvDirectServer+"=1")
+	cmd.Env = append(cmd.Env, e.vars...)
 
 	out, err := cmd.CombinedOutput()
 	if cmd.ProcessState == nil {
