@@ -122,7 +122,7 @@ session starts for its hooks, so the server waits for the file until 3 seconds a
 run with `--print` never gets one.
 
 The body is the agent's Markdown as HTML, and as it is for mail programs that show only text, followed
-by one gray line with the project, the agent, how the session went, the host and the time, and a link to
+by one gray line in smaller type with the project, the agent, how the session went, the host and the time, and a link to
 asentry. Above the line is a link to the session's page when it has one (see [Claude Code](#claude-code)).
 It is one line because it is seldom what the email is read for, and Gmail has nothing to fold it with: not
 `<details>`, nor what Gmail hides of a reply. What went wrong, the error of a failed turn, is above both,
