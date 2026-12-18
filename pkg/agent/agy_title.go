@@ -62,10 +62,8 @@ func agyTitleFile(transcript, session string) string {
 		return ""
 	}
 
-	for dir := filepath.Dir(transcript); dir != filepath.Dir(dir); dir = filepath.Dir(dir) {
-		if filepath.Base(dir) == "brain" {
-			return filepath.Join(filepath.Dir(dir), "annotations", session+".pbtxt")
-		}
+	if data := agyDataDir(transcript); data != "" {
+		return filepath.Join(data, "annotations", session+".pbtxt")
 	}
 
 	return ""

@@ -6,7 +6,8 @@ OpenCode 2.
 
 The subject has the project and the session, such as `[app] Fix the login #1a2b3c4d`, so your mail program
 makes one conversation of each session. The email has what happened and the agent's whole message, then a
-link to open the session if it has a page, as a session of Claude Code has that is at claude.ai too. Under
+link to open the session if it has a page, as one of Claude Code has that is at claude.ai too, and one of
+agy with Remote Control. Under
 that is a line in small print with the rest: the project's directory, the agent, the model and its effort
 level, how full its context is, the time and cost of the last turn and of the whole session, the host and
 the time.
@@ -84,6 +85,10 @@ again after changing them. Until you approve them, `asentry status` shows codex 
 
 Setup adds a plugin, `~/.gemini/config/plugins/asentry`, which `agy` loads by itself. There is no hook
 for when it waits for a permission, so that isn't reported.
+
+An email has a link to open the conversation in a browser while an agy runs in the background for
+[Remote Control](https://antigravity.google/docs/remote-control/), which `agy remote-control start` has it
+do. The browser must be signed in to the same Google account.
 
 ### OpenCode
 

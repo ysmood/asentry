@@ -217,7 +217,7 @@ links to. Claude Code tells a hook the id in `CLAUDE_CODE_BRIDGE_SESSION_ID` whe
 in `CLAUDE_CODE_REMOTE_SESSION_ID` in the cloud. It doesn't tell the hooks of a session started from its
 app. For those the id is in the note Claude Code keeps of each session that runs, `sessions/<pid>.json` in
 its config directory, whose format isn't documented. The note is gone when the session ends, so the hook
-reads it, not the server. The other agents have no page that asentry knows the address of.
+reads it, not the server. Codex and OpenCode have no page that asentry knows the address of.
 
 ### Codex
 
@@ -248,6 +248,14 @@ are reported.
 
 A hook isn't given what the agent said last, so that is read from the transcript. Its format isn't
 documented: if it changes, the messages come without the text.
+
+With Remote Control a conversation has a page, `https://antigravity.google.com/r/<instance>?p=c%2F<id>`,
+where the instance is the agy that the browser reaches. An email links to the one that runs in the
+background, the daemon of `agy remote-control start`, as it is there for as long as the machine is on. An
+agy in a terminal with `--remote-control` is an instance of its own, but tells no one as what. The address
+is documented, and how to find the daemon's instance isn't: `daemon/cli-server.json` in agy's data has the
+daemon's process and its log, and the log names the instance. If that changes, the emails come without the
+link.
 
 ### OpenCode
 

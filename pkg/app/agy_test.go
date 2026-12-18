@@ -75,6 +75,20 @@ func TestAgyTitle(t *testing.T) {
 	e.Eq(report("c1", "Renamed", agyStop()), "[app] Fix the login #c1")
 	e.Eq(report("c2", "Renamed", agyStop()), "[app] Renamed #c2")
 
+	// With an agy in the background for Remote Control, it can be opened in a browser.
+	log := filepath.Join(data, "log", "cli.log")
+	e.E(os.MkdirAll(filepath.Dir(log), 0o755))
+	e.E(os.MkdirAll(filepath.Join(data, "daemon"), 0o755))
+	e.E(os.WriteFile(log, []byte("I1219 04:02:43.9 339 x.go:1] [remote-control-0a1b2c3d-v2] Starting\n"), 0o600))
+	e.E(os.WriteFile(filepath.Join(data, "daemon", "cli-server.json"),
+		[]byte(e.ToJSONString(map[string]any{"pid": os.Getpid(), "mode": "remote-control", "logFile": log})), 0o600))
+
+	p := agyStop()
+	p["conversationId"], p["cwd"] = "c2", project
+	p["transcriptPath"] = filepath.Join(data, "brain", "c2", ".system_generated", "logs", "transcript_full.jsonl")
+	e.hookOf(agy, p)
+	e.Has(e.next().Text, "Open the session: https://antigravity.google.com/r/0a1b2c3d-v2?p=c%2Fc2\n\n-- \n")
+
 	// One that is run with --print gets none.
 	e.Eq(report("c3", "", agyStop()), "[app] Please fix it #c3")
 }

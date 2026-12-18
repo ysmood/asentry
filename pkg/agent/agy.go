@@ -1,6 +1,7 @@
 package agent
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -134,6 +135,8 @@ func (a *Agy) Parse(payload []byte) (event.Event, bool, error) {
 	e := event.Event{
 		Agent: a.Name(), Session: p.ConversationID, Dir: p.Cwd,
 		Stats: agyModel(p.ModelName), Transcript: p.TranscriptPath,
+		// A subagent's conversation is a part of the one that started it.
+		Link: agyPage(p.TranscriptPath, cmp.Or(p.RootConversationID, p.ConversationID)),
 	}
 
 	// The app and the IDE are other programs, which show the user what they do.
