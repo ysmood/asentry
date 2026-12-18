@@ -125,6 +125,17 @@ by the project, agent and host, and a link to asentry. An agent may write what a
 so HTML in it is left out, and an image becomes a link: a mail program would fetch the image by itself,
 which can be used to give something away.
 
+### Who gets it
+
+The addresses of setup, unless a route in the settings is for the event: `routes` is a list, and the first
+route an event passes all filters of has it. The first, as a mail filter does it, since which of two routes
+is the more particular can't be told once there is more than one kind of filter. For now there is one, the
+directory the agent works in, as a pattern that is also for what is in the directory: an agent started in
+`app/cmd` works on `app`.
+
+The server decides that when it sends, with the settings as they are then, like everything else in them. So
+an event that waits out an outage goes where the routes say afterwards.
+
 ### The services
 
 Resend and Amazon SES need no mail server or password of yours, only a key, and take an email with a

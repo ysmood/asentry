@@ -263,7 +263,7 @@ func (a *App) test(ctx context.Context, cmd *cli.Command) error {
 		return err
 	}
 
-	a.infof("Sent an email to %s .", strings.Join(c.To, ", "))
+	a.infof("Sent an email to %s .", strings.Join(recipients(c, e), ", "))
 
 	return startServer(p)
 }

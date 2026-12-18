@@ -40,6 +40,9 @@ type Config struct {
 	// To the addresses they go to. Each may have a name, as in "Me <me@x.org>".
 	From string   `json:"from"`
 	To   []string `json:"to"`
+	// Routes send the events of some to other addresses than To. The first that is
+	// for an event has it.
+	Routes []Route `json:"routes,omitempty"`
 	// Events are the kinds to report.
 	Events []event.Kind `json:"events"`
 	// Agents overrides settings for one agent, by its name.
@@ -173,6 +176,12 @@ func (c Config) check() error {
 
 	for _, a := range addresses {
 		if err := CheckAddress(a); err != nil {
+			return err
+		}
+	}
+
+	for _, r := range c.Routes {
+		if err := r.Check(); err != nil {
 			return err
 		}
 	}

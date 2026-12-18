@@ -38,7 +38,7 @@ func TestAgyTitle(t *testing.T) {
 	// As agy 1.5.32 writes them.
 	for annotations, want := range map[string]string{
 		`title:"Fix the login"`:                         login,
-		`title:"Fix \"caf\\u00e9\" \\\\ in 日本"`:          `Fix "caf\u00e9" \\ in 日本`,
+		`title:"Fix \"caf\\u00e9\" \\\\ in 日本"`:         `Fix "caf\u00e9" \\ in 日本`,
 		"pinned: true\ntitle:  \"Fix the login\"\n":     login,
 		`tags:"title:\"No\"" title:"Fix the login"`:     login,
 		`group:{title:"No"} title:"Fix the login"`:      login,

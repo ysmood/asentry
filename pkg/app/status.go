@@ -55,10 +55,12 @@ type statusResult struct {
 	// Provider is the service that sends the emails.
 	Provider string `json:"provider"`
 	// Ready is whether asentry has all it takes to send emails.
-	Ready  bool         `json:"ready"`
-	From   string       `json:"from"`
-	To     []string     `json:"to"`
-	Events []event.Kind `json:"events"`
+	Ready bool     `json:"ready"`
+	From  string   `json:"from"`
+	To    []string `json:"to"`
+	// Routes send the events of some to other addresses than To.
+	Routes []config.Route `json:"routes"`
+	Events []event.Kind   `json:"events"`
 	// Server is whether the server runs.
 	Server bool          `json:"server"`
 	Queued int           `json:"queued"`
@@ -124,6 +126,7 @@ func status() (*statusResult, error) {
 
 	res := &statusResult{
 		Config: p.ConfigFile(), Provider: c.Provider, Ready: c.Ready(), From: c.From, To: c.To,
+		Routes: append([]config.Route{}, c.Routes...),
 		Events: c.Events, Server: server.Running(p), Queued: len(queued),
 		Agents: []agentResult{}, Problem: problem(entries),
 	}
@@ -178,6 +181,10 @@ func (a *App) printStatus(res *statusResult) {
 		a.printf("Emails go to %s from %s, with %s.", strings.Join(res.To, ", "), res.From, providerNames[res.Provider])
 	} else {
 		a.printf("No emails are sent, as it isn't set up how.")
+	}
+
+	if len(res.Routes) > 0 {
+		a.printf("%s to other addresses, see: asentry route list", plural(len(res.Routes), "route"))
 	}
 
 	a.printf("Events to report: %s.", strings.Join(kinds, ", "))

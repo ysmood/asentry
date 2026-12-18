@@ -223,7 +223,7 @@ func send(ctx context.Context, c config.Config, id string, e event.Event) error 
 	}
 
 	return mailerOf(c).Send(ctx, id, mailer.Email{
-		From: c.From, To: c.To, Subject: m.Subject, Text: m.Text, HTML: m.HTML,
+		From: c.From, To: recipients(c, e), Subject: m.Subject, Text: m.Text, HTML: m.HTML,
 	})
 }
 

@@ -90,6 +90,7 @@ private, as it has your API key: leave the directory out if you sync or publish 
   "to": ["me@example.org"],
   "events": ["done", "failed", "permission", "question", "idle"],
   "agents": { "claude": { "events": ["failed"] } },
+  "routes": [{ "dir": "~/work", "to": ["me@work.example.org"] }],
   "include_text": true
 }
 ```
@@ -99,8 +100,25 @@ private, as it has your API key: leave the directory out if you sync or publish 
 - `events`: which events to report. `idle` is Claude Code's reminder that it has been waiting for you,
   which other agents don't have. There are also `start` and `end`.
 - `agents`: other events for one agent.
+- `routes`: other addresses for some events, see [Routes](#routes).
 - `include_text`: whether to send what the agent wrote. When false, an email only says what happened,
   where, the kind of error, and how the session went, and has the agent's name in place of the session's.
+
+## Routes
+
+To hear of some projects at other addresses than the ones you gave setup:
+
+```bash
+asentry route add --dir ~/work me@work.example.org
+asentry route add --dir '~/repos/*-api' --first api@example.org me@example.org
+asentry route list
+asentry route remove 2
+```
+
+`--dir` takes a pattern for the directory an agent works in, and is for the directories in it too. In
+a name `*` stands for any characters, and `**` alone for any number of directories. An event goes to the
+addresses of the first route that is for it, in the order of the list, and to `to` when none is.
+`asentry test` sends its email where the events of the directory you run it in go.
 
 ## Server
 

@@ -520,7 +520,7 @@ func TestUsage(t *testing.T) {
 	}{
 		{"unknown command \"stup\"\nDid you mean: asentry setup", []string{"stup"}},
 		{"unknown agent \"cursor\"\nRun: asentry setup --help", []string{"setup", "cursor"}},
-		{"-nope\nRun: asentry remove --help", []string{"remove", "--nope"}},
+		{"-nope\nRun: asentry remove --help", []string{remove, "--nope"}},
 		{"unexpected argument \"now\"\nRun: asentry test --help", []string{"test", "now"}},
 	} {
 		out, code := e.run("", tc.args...)

@@ -22,6 +22,17 @@ const (
 	categoryServer = "Server"
 )
 
+// description is what the help says after the usage.
+const description = "An AGENT is one of claude, codex, agy, and opencode.\n\n" +
+	"Examples:\n" +
+	"  asentry setup          # ask how to email you, and set up every agent you have\n" +
+	"  asentry setup claude   # only set up Claude Code\n" +
+	"  asentry test           # send a test email\n" +
+	"  asentry route list     # show which projects report to other addresses\n" +
+	"  asentry status         # show which agents report\n" +
+	"  asentry log --follow   # watch the events as they come\n" +
+	"  asentry remove         # stop reporting"
+
 // App is the asentry command.
 type App struct {
 	Stdin  io.Reader
@@ -71,19 +82,13 @@ func (a *App) command() *cli.Command {
 		},
 		// The errors are printed by App.Run.
 		ExitErrHandler: func(context.Context, *cli.Command, error) {},
-		Description: "An AGENT is one of claude, codex, agy, and opencode.\n\n" +
-			"Examples:\n" +
-			"  asentry setup          # ask how to email you, and set up every agent you have\n" +
-			"  asentry setup claude   # only set up Claude Code\n" +
-			"  asentry test           # send a test email\n" +
-			"  asentry status         # show which agents report\n" +
-			"  asentry log --follow   # watch the events as they come\n" +
-			"  asentry remove         # stop reporting",
+		Description:    description,
 		Commands: []*cli.Command{
 			a.setupCommand(),
 			a.removeCommand(),
 			a.statusCommand(),
 			a.testCommand(),
+			a.routeCommand(),
 			a.logCommand(),
 			a.serverCommand(),
 			a.serviceCommand(),
