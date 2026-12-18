@@ -104,7 +104,7 @@ Routed by asentry: https://github.com/ysmood/asentry
 }
 
 // A session that has a page can be opened from the email, under what the agent
-// wrote and above the small print.
+// wrote and above the line with the rest.
 func TestLink(t *testing.T) {
 	g := got.T(t)
 

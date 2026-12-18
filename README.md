@@ -8,7 +8,7 @@ The subject has the project and the session, such as `[app] Fix the login #1a2b3
 makes one conversation of each session. The email has what happened and the agent's whole message, then a
 link to open the session if it has a page, as one of Claude Code has that is at claude.ai too, and one of
 agy with Remote Control. Under
-that is a line in small print with the rest: the project's directory, the agent, the model and its effort
+that is a line in gray with the rest: the project's directory, the agent, the model and its effort
 level, how full its context is, the time and cost of the last turn and of the whole session, the host and
 the time.
 

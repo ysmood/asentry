@@ -122,13 +122,13 @@ session starts for its hooks, so the server waits for the file until 3 seconds a
 run with `--print` never gets one.
 
 The body is the agent's Markdown as HTML, and as it is for mail programs that show only text, followed
-by one line in small print with the project, the agent, how the session went, the host and the time, and
-a link to asentry. Above the line, as large as the message, is a link to the session's page when it has
-one (see [Claude Code](#claude-code)). The line is one line and small because it is seldom what the email
-is read for, and Gmail has nothing to fold it with: not `<details>`, nor what Gmail hides of a reply. Only
-what went wrong, the error of a failed turn, is shown as large as the rest. An agent may write what a web page told it to,
-so HTML in it is left out, and an image becomes a link: a mail program would fetch the image by itself,
-which can be used to give something away.
+by one gray line with the project, the agent, how the session went, the host and the time, and a link to
+asentry. Above the line is a link to the session's page when it has one (see [Claude Code](#claude-code)).
+It is one line because it is seldom what the email is read for, and Gmail has nothing to fold it with: not
+`<details>`, nor what Gmail hides of a reply. What went wrong, the error of a failed turn, is above both,
+as it is part of what happened. An agent may write what a web page told it to, so HTML in it is left out,
+and an image becomes a link: a mail program would fetch the image by itself, which can be used to give
+something away.
 
 ### Who gets it
 
