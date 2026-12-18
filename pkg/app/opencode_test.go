@@ -26,7 +26,7 @@ func TestOpenCode(t *testing.T) {
 	m := e.next()
 	e.Eq(m.Subject, "[app] Fix the login #s1")
 	e.Has(m.Text, "All tests pass.\n")
-	e.Has(m.Text, "-- \nOpenCode · ")
+	e.Has(m.Text, " · OpenCode · ")
 
 	e.Has(e.must("", "remove"), "Removed opencode: "+plugin)
 }

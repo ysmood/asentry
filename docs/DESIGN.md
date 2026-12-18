@@ -122,7 +122,7 @@ session starts for its hooks, so the server waits for the file until 3 seconds a
 run with `--print` never gets one.
 
 The body is the agent's Markdown as HTML, and as it is for mail programs that show only text, followed
-by one line in small print with the agent, how the session went, the project, the host and the time, and
+by one line in small print with the project, the agent, how the session went, the host and the time, and
 a link to asentry. It is one line and small because it is seldom what the email is read for, and Gmail has
 nothing to fold it with: not `<details>`, nor what Gmail hides of a reply. Only what went wrong, the error
 of a failed turn, is shown as large as the rest. An agent may write what a web page told it to,

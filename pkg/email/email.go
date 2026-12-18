@@ -150,16 +150,17 @@ func factsOf(e event.Event) []fact {
 }
 
 // aboutOf is the rest there is to know about an event, in a line that is easy to
-// pass over: who it is from, how the session went, and where and when it was.
+// pass over: where it was, who it is from, how the session went, and when it was.
+// The project is first, as it is what tells one such line from another.
 func aboutOf(e event.Event) string {
 	agent := agentName(e.Agent)
 	if e.Account != "" {
 		agent += " (" + e.Account + ")"
 	}
 
-	words := append(known(line(agent), named("subagent", line(e.Subagent))), statsOf(e.Stats)...)
+	words := append(known(line(e.Dir), line(agent), named("subagent", line(e.Subagent))), statsOf(e.Stats)...)
 
-	return strings.Join(append(words, known(line(e.Dir), line(e.Host), when(e.Time))...), between)
+	return strings.Join(append(words, known(line(e.Host), when(e.Time))...), between)
 }
 
 // when is a time for people, as an email can be sent long after an event.

@@ -76,7 +76,7 @@ It **broke**.
 -- 
 Error: rate_limit
 Details: 429
-Claude Code (claude-work) · /repos/<app> · mac
+/repos/<app> · Claude Code (claude-work) · mac
 
 Routed by asentry: https://github.com/ysmood/asentry
 `)
@@ -85,7 +85,7 @@ Routed by asentry: https://github.com/ysmood/asentry
 	for _, want := range []string{
 		"Failed</p>", "It <strong>broke</strong>.", "<td>1</td>", "#cf222e",
 		"<td>rate_limit</td>", "<td>429</td>",
-		`>Claude Code (claude-work) · /repos/&lt;app&gt; · mac · <a href="https://github.com/ysmood/asentry" ` +
+		`>/repos/&lt;app&gt; · Claude Code (claude-work) · mac · <a href="https://github.com/ysmood/asentry" ` +
 			`style="color: #57606a">Routed by asentry</a></p>`,
 	} {
 		g.Desc("%s", want).Has(m.HTML, want)
@@ -94,7 +94,7 @@ Routed by asentry: https://github.com/ysmood/asentry
 	// It is one line, whatever a directory is called.
 	m, err = email.Render(event.Event{Agent: "codex", Subagent: "s\n1", Dir: "/repos/a\nb", Host: "mac"})
 	g.E(err)
-	g.Has(m.Text, "-- \nCodex · subagent s 1 · /repos/a b · mac\n\nRouted by")
+	g.Has(m.Text, "-- \n/repos/a b · Codex · subagent s 1 · mac\n\nRouted by")
 	g.False(strings.Contains(m.HTML, "<table"))
 
 	m, err = email.Render(event.Event{Kind: event.Done})
@@ -147,21 +147,21 @@ func TestStats(t *testing.T) {
 		},
 	})
 
-	const all = "claude-opus xhigh · context 66% · turn 3m 2s · session 1h 18m, $1.23 · /repos/app"
+	const all = "/repos/app · claude-opus xhigh · context 66% · turn 3m 2s · session 1h 18m, $1.23"
 
 	g.Has(m.Text, "-- \n"+all+"\n\nRouted by")
 	g.Has(m.HTML, ">"+all+" · <a href=")
 
 	// Only what is known is shown.
 	for want, s := range map[string]*event.Stats{
-		"m · ":                   {Model: "m"},
-		"high · context 1.5K · ": {Effort: "high", Context: 1500},
-		"turn under $0.01 · session 2d 1h · ": {
+		" · m":                   {Model: "m"},
+		" · high · context 1.5K": {Effort: "high", Context: 1500},
+		" · turn under $0.01 · session 2d 1h": {
 			Turn: event.Usage{Cost: 0.001}, Session: event.Usage{Time: 49 * time.Hour},
 		},
 		"":  nil,
 		" ": {},
 	} {
-		g.Desc("%s", want).Has(render(s).Text, "-- \n"+strings.TrimLeft(want, " ")+"/repos/app\n")
+		g.Desc("%s", want).Has(render(s).Text, "-- \n/repos/app"+strings.TrimRight(want, " ")+"\n")
 	}
 }

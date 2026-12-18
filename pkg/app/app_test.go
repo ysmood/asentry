@@ -325,8 +325,7 @@ func TestHookStats(t *testing.T) {
 	e.hook(p)
 
 	m := e.next()
-	e.Has(m.Text, "-- \nClaude Code · opus high · context 1.5K · ")
-	e.Has(m.Text, " · /repos/app · ")
+	e.Has(m.Text, "-- \n/repos/app · Claude Code · opus high · context 1.5K · ")
 	e.Eq(strings.Contains(e.log(), "stats:"), false)
 }
 

@@ -36,7 +36,7 @@ func TestAgy(t *testing.T) {
 	m := e.next()
 	e.Eq(m.Subject, "[app] Antigravity CLI #c1")
 	e.Has(m.Text, "All tests pass.\n")
-	e.Has(m.Text, "-- \nAntigravity CLI · ")
+	e.Has(m.Text, "-- \n/repos/app · Antigravity CLI · ")
 
 	e.Has(e.must("", "remove"), "Removed agy: "+plugin)
 }
