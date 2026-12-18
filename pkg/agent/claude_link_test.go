@@ -54,6 +54,26 @@ func TestClaudeLink(t *testing.T) {
 	note("200", `{"pid": 200, "sessionId": "s1", "cwd": "/repos/app", "bridgeSessionId": "session_01XyZ"}`)
 	g.Eq(link(), "https://claude.ai/code/session_01XyZ")
 
+	// Wherever the transcript is said to be: in the directory, deeper in it, or
+	// nowhere.
+	for _, path := range []string{
+		filepath.Join(config, "projects", "-repos-app", "s1", "remote-control", "s1.jsonl"),
+		filepath.Join(c.Env.UserHome, "elsewhere", "s1.jsonl"),
+		"",
+	} {
+		transcript = path
+		g.Desc("%s", path).Eq(link(), "https://claude.ai/code/session_01XyZ")
+	}
+
+	// What Claude Code tells a hook comes first, if it makes sense.
+	c.Env.ClaudeWeb = "session_01Told"
+
+	g.Eq(link(), "https://claude.ai/code/session_01Told")
+
+	c.Env.ClaudeWeb = "true"
+
+	g.Eq(link(), "https://claude.ai/code/session_01XyZ")
+
 	note("200", `{"pid": 200, "sessionId": "s1", "bridgeSessionId": "https://evil.example/"}`)
 	g.Eq(link(), "")
 }

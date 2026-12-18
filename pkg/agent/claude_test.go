@@ -97,12 +97,18 @@ func TestClaudeParseIgnores(t *testing.T) {
 // The account is told by where the transcript is, and only when it says
 // something: there is more than one.
 func TestClaudeParseAccount(t *testing.T) {
-	stop := func(dir string) []byte {
+	// stop is the end of a turn of the session whose transcript is in a config
+	// directory, at the path given from its project's.
+	stop := func(dir string, path ...string) []byte {
+		if path == nil {
+			path = []string{"s1.jsonl"}
+		}
+
 		return []byte(got.T(t).ToJSONString(map[string]string{
 			"hook_event_name": "Stop",
 			"session_id":      "s1",
 			"cwd":             "/repos/app",
-			"transcript_path": filepath.Join(dir, "projects", "-repos-app", "s1.jsonl"),
+			"transcript_path": filepath.Join(append([]string{dir, "projects", "-repos-app"}, path...)...),
 		}))
 	}
 
@@ -117,6 +123,11 @@ func TestClaudeParseAccount(t *testing.T) {
 	e, _, err = c.Parse(stop(filepath.Join(c.Env.UserHome, ".claude")))
 	g.E(err)
 	g.Eq(e.Account, name)
+
+	// A session started from the app has a transcript deeper in the directory too.
+	e, _, err = c.Parse(stop(filepath.Join(c.Env.UserHome, ".claude-work"), "s1", "remote-control", "s1.jsonl"))
+	g.E(err)
+	g.Eq(e.Account, "claude-work")
 
 	g, c = claude(t, ".claude")
 

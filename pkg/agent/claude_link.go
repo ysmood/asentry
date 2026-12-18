@@ -27,39 +27,50 @@ const (
 // it, as one is that was started there or in the desktop app, or has Remote
 // Control on. Empty for any other.
 func (c *Claude) page(session, transcript string) string {
-	id := c.Env.ClaudeWeb
-	if id == "" {
-		id = claudeBridge(session, transcript)
-	}
-
-	if m := claudeWebID.FindStringSubmatch(id); m != nil {
-		return claudeWeb + m[1]
+	for _, id := range []string{c.Env.ClaudeWeb, c.bridge(session, transcript)} {
+		if m := claudeWebID.FindStringSubmatch(id); m != nil {
+			return claudeWeb + m[1]
+		}
 	}
 
 	return ""
 }
 
-// claudeBridge is the id at claude.ai of a session that runs, which Claude Code
-// notes in a file of its process, sessions/<pid>.json in its config directory:
-// the hooks of a session started from the app aren't told it. The file is gone
-// when the session ends, and its format isn't documented.
-func claudeBridge(session, transcript string) string {
-	projects := filepath.Dir(filepath.Dir(transcript))
-	if session == "" || transcript == "" || filepath.Base(projects) != "projects" {
+// bridge is the id at claude.ai of a session that runs, which Claude Code notes in
+// a file of its process, sessions/<pid>.json in its config directory: the hooks
+// of a session started from the app aren't told it. The file is gone when the
+// session ends, and its format isn't documented.
+func (c *Claude) bridge(session, transcript string) string {
+	if session == "" {
 		return ""
 	}
 
-	files, _ := filepath.Glob(filepath.Join(filepath.Dir(projects), "sessions", "*.json"))
+	// The session's own directory first, then all there are: where a transcript is
+	// isn't documented either.
+	dirs := c.Accounts()
+	if dir := claudeConfigDir(transcript); dir != "" {
+		dirs = append([]string{dir}, dirs...)
+	}
 
-	for _, file := range files[:min(len(files), maxSessionFiles)] {
-		//nolint:tagliatelle // its names are Claude Code's
-		var s struct {
-			SessionID string `json:"sessionId"`
-			Bridge    string `json:"bridgeSessionId"`
-		}
+	read := 0
 
-		if json.Unmarshal(head(file, sessionFileSize), &s) == nil && s.SessionID == session {
-			return s.Bridge
+	for _, dir := range dirs {
+		files, _ := filepath.Glob(filepath.Join(dir, "sessions", "*.json"))
+
+		for _, file := range files {
+			if read++; read > maxSessionFiles {
+				return ""
+			}
+
+			//nolint:tagliatelle // its names are Claude Code's
+			var s struct {
+				SessionID string `json:"sessionId"`
+				Bridge    string `json:"bridgeSessionId"`
+			}
+
+			if json.Unmarshal(head(file, sessionFileSize), &s) == nil && s.SessionID == session {
+				return s.Bridge
+			}
 		}
 	}
 

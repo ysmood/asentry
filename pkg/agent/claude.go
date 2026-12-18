@@ -288,15 +288,28 @@ func (c *Claude) Parse(payload []byte) (event.Event, bool, error) {
 }
 
 // account names the account of the session with that transcript, which is in
-// the account's config directory, at projects/<project>/<session>.jsonl. Empty
-// when there is only one.
+// the account's config directory. Empty when there is only one.
 func (c *Claude) account(transcript string) string {
-	projects := filepath.Dir(filepath.Dir(transcript))
-	if transcript == "" || filepath.Base(projects) != "projects" || len(c.Accounts()) < 2 {
+	dir := claudeConfigDir(transcript)
+	if dir == "" || len(c.Accounts()) < 2 {
 		return ""
 	}
 
-	return strings.TrimPrefix(filepath.Base(filepath.Dir(projects)), ".")
+	return strings.TrimPrefix(filepath.Base(dir), ".")
+}
+
+// claudeConfigDir is the config directory a transcript is in, empty when that
+// can't be told. A transcript is in its projects, at <project>/<session>.jsonl,
+// and that of a session started from the app also deeper, in a directory of the
+// session's.
+func claudeConfigDir(transcript string) string {
+	for dir := filepath.Dir(transcript); dir != filepath.Dir(dir); dir = filepath.Dir(dir) {
+		if filepath.Base(dir) == "projects" {
+			return filepath.Dir(dir)
+		}
+	}
+
+	return ""
 }
 
 // claudeQuestion is what a tool that waits for the user asks them.
