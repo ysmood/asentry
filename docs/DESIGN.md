@@ -122,7 +122,10 @@ session starts for its hooks, so the server waits for the file until 3 seconds a
 run with `--print` never gets one.
 
 The body is the agent's Markdown as HTML, and as it is for mail programs that show only text, followed
-by the project, agent and host, and a link to asentry. An agent may write what a web page told it to,
+by one line in small print with the agent, how the session went, the project, the host and the time, and
+a link to asentry. It is one line and small because it is seldom what the email is read for, and Gmail has
+nothing to fold it with: not `<details>`, nor what Gmail hides of a reply. Only what went wrong, the error
+of a failed turn, is shown as large as the rest. An agent may write what a web page told it to,
 so HTML in it is left out, and an image becomes a link: a mail program would fetch the image by itself,
 which can be used to give something away.
 
@@ -158,8 +161,9 @@ tell what the user may send from, but most take the address that is the user nam
 
 ### How the session went
 
-Below that is what the last turn and the whole session took. A turn begins with a prompt, and the time
-of a session is that of its turns, without the hours between them. The time an agent waits for you in a
+The line has the model and its effort, how full its context is, and the time and cost of the last turn and
+of the whole session. The tokens and model calls are counted too, but not shown, to keep it a line. A turn
+begins with a prompt, and the time of a session is that of its turns, without the hours between them. The time an agent waits for you in a
 turn does count, as none of them tells it apart.
 
 | | Where it is from | What is missing |
@@ -174,7 +178,7 @@ time of the event. What it found is kept in the queue: an email that is tried ag
 or Resend wouldn't know it.
 
 The formats of the transcripts aren't documented. If one changes, emails come with less in this
-section, or without it.
+line.
 
 ## Events
 

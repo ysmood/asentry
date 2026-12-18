@@ -9,62 +9,40 @@ import (
 	"github.com/ysmood/asentry/pkg/event"
 )
 
-// stats is how a session went, to show.
-type stats struct {
-	Facts []fact
-	Rows  []row
-}
-
-// row is something the last turn took, and the whole session.
-type row struct{ Name, Turn, Session string }
-
-// unknown stands for what an agent doesn't tell.
-const unknown = "-"
-
-// statsOf is s to show, nil when there is nothing to.
-func statsOf(s *event.Stats) *stats {
+// statsOf is how a session went so far, in a few words for each thing known.
+func statsOf(s *event.Stats) []string {
 	if s == nil {
 		return nil
 	}
 
-	out := &stats{}
+	return known(
+		strings.TrimSpace(s.Model+" "+s.Effort),
+		named("context", contextOf(s)),
+		named("turn", spent(s.Turn)),
+		named("session", spent(s.Session)),
+	)
+}
 
-	for _, f := range []fact{
-		{"Model", s.Model},
-		{"Effort", s.Effort},
-		{"Context", contextOf(s)},
-		{"Turns", count(s.Turns)},
-	} {
-		if f.Value != "" {
-			out.Facts = append(out.Facts, f)
+// known is those of the words that say something.
+func known(words ...string) []string {
+	var out []string
+
+	for _, w := range words {
+		if w = strings.TrimSpace(w); w != "" {
+			out = append(out, w)
 		}
-	}
-
-	for _, r := range []row{
-		{"Time", duration(s.Turn.Time), duration(s.Session.Time)},
-		{"Model calls", count(s.Turn.Calls), count(s.Session.Calls)},
-		{"Tokens in", tokensIn(s.Turn), tokensIn(s.Session)},
-		{"Tokens out", tokens(s.Turn.Output), tokens(s.Session.Output)},
-		{"Cost", cost(s.Turn.Cost), cost(s.Session.Cost)},
-	} {
-		if r.Turn == "" && r.Session == "" {
-			continue
-		}
-
-		for _, v := range []*string{&r.Turn, &r.Session} {
-			if *v == "" {
-				*v = unknown
-			}
-		}
-
-		out.Rows = append(out.Rows, r)
-	}
-
-	if len(out.Facts) == 0 && len(out.Rows) == 0 {
-		return nil
 	}
 
 	return out
+}
+
+// named is a value with what it is, empty when there is no value.
+func named(name, value string) string {
+	if value == "" {
+		return ""
+	}
+
+	return name + " " + value
 }
 
 // contextOf is how full the model's context is.
@@ -73,16 +51,12 @@ func contextOf(s *event.Stats) string {
 		return tokens(s.Context)
 	}
 
-	return fmt.Sprintf("%s of %s (%d%%)", tokens(s.Context), tokens(s.Window), percent(s.Context, s.Window))
+	return fmt.Sprintf("%d%%", percent(s.Context, s.Window))
 }
 
-func tokensIn(u event.Usage) string {
-	in := u.In()
-	if in == 0 || u.CacheRead == 0 {
-		return tokens(in)
-	}
-
-	return fmt.Sprintf("%s (%d%% cached)", tokens(in), percent(u.CacheRead, in))
+// spent is the time and the money something took.
+func spent(u event.Usage) string {
+	return strings.Join(known(duration(u.Time), cost(u.Cost)), ", ")
 }
 
 // percent is part of whole, rounded down, so only all of it is 100.

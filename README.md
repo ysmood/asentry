@@ -5,9 +5,9 @@ turn or a question waiting for you. It supports Claude Code, Codex, Antigravity 
 OpenCode 2.
 
 The subject has the project and the session, such as `[app] Fix the login #1a2b3c4d`, so your mail program
-makes one conversation of each session. The email has what happened, the agent's whole message, and how the
-session went: the model, its effort level, how full its context is, and the time and tokens that the last
-turn and the whole session took.
+makes one conversation of each session. The email has what happened and the agent's whole message. Under
+that is a line in small print with the rest: the agent, the model and its effort level, how full its context
+is, the time and cost of the last turn and of the whole session, and where and when it was.
 
 ## Install
 

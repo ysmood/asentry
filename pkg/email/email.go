@@ -38,10 +38,13 @@ var pageTemplate = template.Must(template.New("email").Parse(page))
 // fact is something to know about an event besides what the agent wrote.
 type fact struct{ Name, Value string }
 
+// between is what keeps the things in a line apart.
+const between = " · "
+
 // Render is the email that reports e.
 func Render(e event.Event) (Message, error) {
 	title, color := heading(e.Kind)
-	facts := factsOf(e)
+	problem, about := factsOf(e), aboutOf(e)
 
 	body, err := toHTML(e.Text)
 	if err != nil {
@@ -51,18 +54,18 @@ func Render(e event.Event) (Message, error) {
 	var b bytes.Buffer
 
 	err = pageTemplate.Execute(&b, map[string]any{
-		"Title": title,
-		"Color": template.CSS(color), //nolint:gosec // one of heading's
-		"Body":  template.HTML(body), //nolint:gosec // toHTML leaves nothing harmful in
-		"Facts": facts,
-		"Stats": statsOf(e.Stats),
-		"Repo":  repo,
+		"Title":   title,
+		"Color":   template.CSS(color), //nolint:gosec // one of heading's
+		"Body":    template.HTML(body), //nolint:gosec // toHTML leaves nothing harmful in
+		"Problem": problem,
+		"About":   about,
+		"Repo":    repo,
 	})
 	if err != nil {
 		return Message{}, err
 	}
 
-	return Message{Subject: subject(e), Text: plain(title, e.Text, facts, statsOf(e.Stats)), HTML: b.String()}, nil
+	return Message{Subject: subject(e), Text: plain(title, e.Text, problem, about), HTML: b.String()}, nil
 }
 
 // heading says what happened, and in which color.
@@ -133,29 +136,30 @@ func agentName(name string) string {
 	return name
 }
 
+// factsOf is what went wrong, which is part of what happened.
 func factsOf(e event.Event) []fact {
-	agent := agentName(e.Agent)
-	if e.Account != "" {
-		agent += " (" + e.Account + ")"
-	}
-
 	var facts []fact
 
-	for _, f := range []fact{
-		{"Error", e.Error},
-		{"Details", e.Detail},
-		{"Project", e.Dir},
-		{"Agent", agent},
-		{"Subagent", e.Subagent},
-		{"Host", e.Host},
-		{"When", when(e.Time)},
-	} {
+	for _, f := range []fact{{"Error", e.Error}, {"Details", e.Detail}} {
 		if f.Value = strings.TrimSpace(f.Value); f.Value != "" {
 			facts = append(facts, f)
 		}
 	}
 
 	return facts
+}
+
+// aboutOf is the rest there is to know about an event, in a line that is easy to
+// pass over: who it is from, how the session went, and where and when it was.
+func aboutOf(e event.Event) string {
+	agent := agentName(e.Agent)
+	if e.Account != "" {
+		agent += " (" + e.Account + ")"
+	}
+
+	words := append(known(line(agent), named("subagent", line(e.Subagent))), statsOf(e.Stats)...)
+
+	return strings.Join(append(words, known(line(e.Dir), line(e.Host), when(e.Time))...), between)
 }
 
 // when is a time for people, as an email can be sent long after an event.
@@ -168,7 +172,7 @@ func when(t time.Time) string {
 }
 
 // plain is the body for readers that don't show HTML.
-func plain(title, text string, facts []fact, s *stats) string {
+func plain(title, text string, problem []fact, about string) string {
 	var b strings.Builder
 
 	b.WriteString(title + "\n\n")
@@ -179,20 +183,12 @@ func plain(title, text string, facts []fact, s *stats) string {
 
 	b.WriteString("-- \n")
 
-	for _, f := range facts {
+	for _, f := range problem {
 		b.WriteString(f.Name + ": " + f.Value + "\n")
 	}
 
-	if s != nil {
-		b.WriteString("\nSession\n")
-
-		for _, f := range s.Facts {
-			b.WriteString(f.Name + ": " + f.Value + "\n")
-		}
-
-		for _, r := range s.Rows {
-			b.WriteString(r.Name + ": " + r.Turn + " this turn, " + r.Session + " in all\n")
-		}
+	if about != "" {
+		b.WriteString(about + "\n")
 	}
 
 	b.WriteString("\nRouted by asentry: " + repo + "\n")

@@ -13,25 +13,13 @@
   <body style="font: 15px/1.5 -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif; color: #1f2328; max-width: 720px">
     <p style="border-left: 4px solid {{.Color}}; padding-left: 10px; font-weight: 600">{{.Title}}</p>
     <div class="text">{{.Body}}</div>
+    {{- with .Problem}}
     <table style="margin-top: 24px; font-size: 13px; color: #57606a">
-      {{- range .Facts}}
+      {{- range .}}
       <tr><td style="padding-right: 12px; vertical-align: top">{{.Name}}</td><td>{{.Value}}</td></tr>
       {{- end}}
     </table>
-    {{- with .Stats}}
-    <p style="margin: 24px 0 4px; font-size: 13px; font-weight: 600">Session</p>
-    <table style="font-size: 13px; color: #57606a">
-      {{- range .Facts}}
-      <tr><td style="padding-right: 12px">{{.Name}}</td><td colspan="2">{{.Value}}</td></tr>
-      {{- end}}
-      {{- if .Rows}}
-      <tr><td></td><td style="padding: 8px 24px 0 0; font-weight: 600">This turn</td><td style="padding-top: 8px; font-weight: 600">In all</td></tr>
-      {{- end}}
-      {{- range .Rows}}
-      <tr><td style="padding-right: 12px">{{.Name}}</td><td style="padding-right: 24px">{{.Turn}}</td><td>{{.Session}}</td></tr>
-      {{- end}}
-    </table>
     {{- end}}
-    <p style="margin-top: 24px; font-size: 12px"><a href="{{.Repo}}" style="color: #57606a">Routed by asentry</a></p>
+    <p style="margin-top: 24px; font-size: 6.5px; color: #57606a">{{with .About}}{{.}} · {{end}}<a href="{{.Repo}}" style="color: #57606a">Routed by asentry</a></p>
   </body>
 </html>

@@ -76,20 +76,31 @@ It **broke**.
 -- 
 Error: rate_limit
 Details: 429
-Project: /repos/<app>
-Agent: Claude Code (claude-work)
-Host: mac
+Claude Code (claude-work) · /repos/<app> · mac
 
 Routed by asentry: https://github.com/ysmood/asentry
 `)
 
+	// What went wrong is part of what happened. The rest is a line to pass over.
 	for _, want := range []string{
-		"Failed</p>", "It <strong>broke</strong>.", "<td>1</td>", "Claude Code (claude-work)",
-		"/repos/&lt;app&gt;", "#cf222e",
-		`<a href="https://github.com/ysmood/asentry" style="color: #57606a">Routed by asentry</a>`,
+		"Failed</p>", "It <strong>broke</strong>.", "<td>1</td>", "#cf222e",
+		"<td>rate_limit</td>", "<td>429</td>",
+		`>Claude Code (claude-work) · /repos/&lt;app&gt; · mac · <a href="https://github.com/ysmood/asentry" ` +
+			`style="color: #57606a">Routed by asentry</a></p>`,
 	} {
 		g.Desc("%s", want).Has(m.HTML, want)
 	}
+
+	// It is one line, whatever a directory is called.
+	m, err = email.Render(event.Event{Agent: "codex", Subagent: "s\n1", Dir: "/repos/a\nb", Host: "mac"})
+	g.E(err)
+	g.Has(m.Text, "-- \nCodex · subagent s 1 · /repos/a b · mac\n\nRouted by")
+	g.False(strings.Contains(m.HTML, "<table"))
+
+	m, err = email.Render(event.Event{Kind: event.Done})
+	g.E(err)
+	g.Has(m.Text, "Done\n\n-- \n\nRouted by")
+	g.Has(m.HTML, `color: #57606a"><a href=`)
 }
 
 // What an agent writes may be what a page it read told it to.
@@ -115,7 +126,7 @@ func TestWhen(t *testing.T) {
 
 	m, err := email.Render(event.Event{Kind: event.Done, Time: time.Date(2026, 12, 17, 22, 54, 0, 0, time.UTC)})
 	g.E(err)
-	g.Has(m.Text, "When: Thu 17 Dec 2026, 22:54 UTC\n")
+	g.Has(m.Text, "-- \nThu 17 Dec 2026, 22:54 UTC\n")
 }
 
 func TestStats(t *testing.T) {
@@ -136,31 +147,21 @@ func TestStats(t *testing.T) {
 		},
 	})
 
-	g.Has(m.Text, `
-Session
-Model: claude-opus
-Effort: xhigh
-Context: 662K of 1M (66%)
-Turns: 29
-Time: 3m 2s this turn, 1h 18m in all
-Model calls: 4 this turn, 209 in all
-Tokens in: 2K (99% cached) this turn, 68M (97% cached) in all
-Tokens out: 999 this turn, 402K in all
-Cost: - this turn, $1.23 in all
+	const all = "claude-opus xhigh · context 66% · turn 3m 2s · session 1h 18m, $1.23 · /repos/app"
 
-Routed by`)
-
-	for _, want := range []string{"Session</p>", ">This turn</td>", "<td>68M (97% cached)</td>"} {
-		g.Desc("%s", want).Has(m.HTML, want)
-	}
+	g.Has(m.Text, "-- \n"+all+"\n\nRouted by")
+	g.Has(m.HTML, ">"+all+" · <a href=")
 
 	// Only what is known is shown.
-	m = render(&event.Stats{Model: "m"})
-	g.Has(m.Text, "\nSession\nModel: m\n\nRouted by")
-	g.False(strings.Contains(m.HTML, "This turn"))
-
-	for _, s := range []*event.Stats{nil, {}} {
-		m = render(s)
-		g.False(strings.Contains(m.Text+m.HTML, "Session"))
+	for want, s := range map[string]*event.Stats{
+		"m · ":                   {Model: "m"},
+		"high · context 1.5K · ": {Effort: "high", Context: 1500},
+		"turn under $0.01 · session 2d 1h · ": {
+			Turn: event.Usage{Cost: 0.001}, Session: event.Usage{Time: 49 * time.Hour},
+		},
+		"":  nil,
+		" ": {},
+	} {
+		g.Desc("%s", want).Has(render(s).Text, "-- \n"+strings.TrimLeft(want, " ")+"/repos/app\n")
 	}
 }
