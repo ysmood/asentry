@@ -260,6 +260,8 @@ func (o *OpenCode) Parse(payload []byte) (event.Event, bool, error) {
 		}
 	}
 
+	e.Link = o.page(e.Session)
+
 	return e, e.Kind != "", nil
 }
 

@@ -6,8 +6,8 @@ OpenCode 2.
 
 The subject has the project and the session, such as `[app] Fix the login #1a2b3c4d`, so your mail program
 makes one conversation of each session. The email has what happened and the agent's whole message, then a
-link to open the session if it has a page, as one of Claude Code has that is at claude.ai too, and one of
-agy with Remote Control. Under
+link to open the session if it has a page, as one of Claude Code has that is at claude.ai too, one of
+agy with Remote Control, and one of OpenCode with its server in the background. Under
 that is a smaller line in gray with the rest: the project's directory, the agent, the model and its effort
 level, how full its context is, the time and cost of the last turn and of the whole session, the host and
 the time.
@@ -94,6 +94,10 @@ do. The browser must be signed in to the same Google account.
 
 Setup adds a plugin, `~/.config/opencode/plugins/asentry.js`, which OpenCode loads by itself, also
 while it is running. A permission that is answered within a second, as with `--auto`, isn't reported.
+
+An email has a link to open the session in OpenCode's web app while its server runs in the background,
+as `opencode service start` has it do. The server is at `127.0.0.1` by default, so the link works only in a
+browser on the same machine. The browser must be signed in, for which `opencode pair` prints a link.
 
 ## Settings
 

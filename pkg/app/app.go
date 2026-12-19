@@ -29,15 +29,16 @@ func agentEnv(p config.Paths, c config.Config) (agent.Env, error) {
 	}
 
 	return agent.Env{
-		Paths:       p,
-		UserHome:    home,
-		Exe:         exe,
-		ClaudeDir:   os.Getenv("CLAUDE_CONFIG_DIR"),
-		ClaudeWeb:   cmp.Or(os.Getenv(claudeBridgeEnv), os.Getenv(claudeRemoteEnv)),
-		ClaudeDirs:  c.ClaudeDirs,
-		CodexHome:   os.Getenv("CODEX_HOME"),
-		OpenCodeDir: openCodeDir(home),
-		Selects:     c.Selects,
+		Paths:         p,
+		UserHome:      home,
+		Exe:           exe,
+		ClaudeDir:     os.Getenv("CLAUDE_CONFIG_DIR"),
+		ClaudeWeb:     cmp.Or(os.Getenv(claudeBridgeEnv), os.Getenv(claudeRemoteEnv)),
+		ClaudeDirs:    c.ClaudeDirs,
+		CodexHome:     os.Getenv("CODEX_HOME"),
+		OpenCodeDir:   openCodeDir(home),
+		OpenCodeState: openCodeState(home),
+		Selects:       c.Selects,
 	}, nil
 }
 
@@ -52,4 +53,13 @@ func openCodeDir(home string) string {
 	}
 
 	return filepath.Join(home, ".config", "opencode")
+}
+
+// openCodeState is where OpenCode keeps its state, on every OS.
+func openCodeState(home string) string {
+	if d := os.Getenv("XDG_STATE_HOME"); d != "" {
+		return filepath.Join(d, "opencode")
+	}
+
+	return filepath.Join(home, ".local", "state", "opencode")
 }

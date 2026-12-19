@@ -217,7 +217,7 @@ links to. Claude Code tells a hook the id in `CLAUDE_CODE_BRIDGE_SESSION_ID` whe
 in `CLAUDE_CODE_REMOTE_SESSION_ID` in the cloud. It doesn't tell the hooks of a session started from its
 app. For those the id is in the note Claude Code keeps of each session that runs, `sessions/<pid>.json` in
 its config directory, whose format isn't documented. The note is gone when the session ends, so the hook
-reads it, not the server. Codex and OpenCode have no page that asentry knows the address of.
+reads it, not the server. Codex has no page that asentry knows the address of.
 
 ### Codex
 
@@ -268,6 +268,14 @@ of them. So each looks up the session an event is about, and passes it on only i
 directory.
 
 A permission or a form is passed on after a second, unless it was answered by then, as `--auto` does.
+
+The server that OpenCode runs in the background has a web app, which opens a session at `/?session=<id>`. The
+server notes its process and its address in `service.json` in OpenCode's state directory,
+`~/.local/state/opencode`, so an email has the link while that process runs. Neither the note nor the address
+is documented: if they change, the emails come without the link, or it opens only the app. A server started
+by hand with `opencode serve` leaves no note. The note has the server's password too, which asentry leaves
+there: the browser has to be signed in by itself. Such a link is the only kind that may be `http`, and only
+to this machine or a private address.
 
 ## Privacy
 

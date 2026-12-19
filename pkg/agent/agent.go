@@ -248,6 +248,8 @@ type Env struct {
 	CodexHome string
 	// OpenCodeDir is OpenCode's config directory.
 	OpenCodeDir string
+	// OpenCodeState is where OpenCode notes what it is doing.
+	OpenCodeState string
 	// Selects reports whether the user wants to hear of an agent's events of a
 	// kind.
 	Selects func(agent string, k event.Kind) bool

@@ -5,6 +5,7 @@ import (
 	"bytes"
 	_ "embed"
 	"html/template"
+	"net/netip"
 	"net/url"
 	"path/filepath"
 	"strings"
@@ -141,11 +142,28 @@ func agentName(name string) string {
 // linkOf is where the session can be opened, if that is a web page. An event is
 // read from a file, and a link is for people to click.
 func linkOf(e event.Event) string {
-	if u, err := url.Parse(e.Link); err != nil || u.Scheme != "https" || u.Host == "" || line(e.Link) != e.Link {
+	u, err := url.Parse(e.Link)
+	if err != nil || u.Host == "" || line(e.Link) != e.Link {
 		return ""
 	}
 
-	return e.Link
+	if u.Scheme == "https" || u.Scheme == "http" && isNear(u.Hostname()) {
+		return e.Link
+	}
+
+	return ""
+}
+
+// isNear reports whether host is this machine or one in the same network, where
+// an agent's own server needn't have a certificate.
+func isNear(host string) bool {
+	if host == "localhost" {
+		return true
+	}
+
+	ip, err := netip.ParseAddr(host)
+
+	return err == nil && (ip.IsLoopback() || ip.IsPrivate())
 }
 
 // factsOf is what went wrong, which is part of what happened.

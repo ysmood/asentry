@@ -276,6 +276,7 @@ func (e *env) run(stdin string, args ...string) (string, int) {
 	for _, kv := range os.Environ() {
 		switch name, _, _ := strings.Cut(kv, "="); name {
 		case "HOME", "USERPROFILE", "CLAUDE_CONFIG_DIR", "CODEX_HOME", "OPENCODE_CONFIG_DIR", "XDG_CONFIG_HOME",
+			"XDG_STATE_HOME",
 			"CLAUDE_CODE_BRIDGE_SESSION_ID", "CLAUDE_CODE_REMOTE_SESSION_ID",
 			config.EnvHome, config.EnvResendURL, config.EnvSESURL,
 			config.EnvDirectServer:

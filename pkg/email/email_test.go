@@ -121,8 +121,20 @@ func TestLink(t *testing.T) {
 	g.Gt(strings.Index(m.HTML, link), strings.Index(m.HTML, "<td>rate_limit</td>"))
 	g.Lt(strings.Index(m.HTML, link), strings.Index(m.HTML, ">Codex · "))
 
+	// An agent's own server is near, and has no certificate.
+	for _, near := range []string{
+		"http://127.0.0.1:49374/?session=ses_1", "http://[::1]:49374/", "http://localhost:49374/",
+		"http://192.168.1.2:49374/",
+	} {
+		m, err := email.Render(event.Event{Kind: event.Done, Link: near})
+		g.E(err)
+		g.Has(m.Text, "Open the session: "+near+"\n")
+		g.Has(m.HTML, `<a href="`+near+`"`)
+	}
+
 	// An event is read from a file, and a link is for people to click.
 	for _, bad := range []string{
+		"http://8.8.8.8/", "http://127.0.0.1.evil.example/", "http://127.0.0.1@evil.example/",
 		"", "http://claude.ai/code/session_1", "javascript:alert(1)", "https:///x", "claude.ai/code/session_1",
 		"https://claude.ai/\nBcc: x@example.org", "file:///etc/passwd",
 	} {
