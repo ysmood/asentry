@@ -90,6 +90,9 @@ type Event struct {
 	// Redacted is whether Redact was called, for what is read from the Transcript
 	// later.
 	Redacted bool `json:"redacted,omitempty"`
+	// Prepared is whether the server completed the event, which it does once: an
+	// email that is tried again has to be the same.
+	Prepared bool `json:"prepared,omitempty"`
 }
 
 // SessionKey stands for e's session, whichever agent's, in the name of a file: its

@@ -78,8 +78,8 @@ func (p Paths) Waiting() string { return filepath.Join(p.Home, "waiting") }
 // (see package settle).
 func (p Paths) Turns() string { return filepath.Join(p.Home, "turns") }
 
-// Names is the directory of what sessions were called in their first email, a file
-// each (see package names).
+// Names is the directory of what sessions were renamed to, a file each (see package
+// names).
 func (p Paths) Names() string { return filepath.Join(p.Home, "names") }
 
 // Backups is the directory of the files asentry changed, as they were before.

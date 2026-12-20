@@ -14,6 +14,7 @@ import (
 	"github.com/ysmood/asentry/pkg/event"
 	"github.com/ysmood/asentry/pkg/journal"
 	"github.com/ysmood/asentry/pkg/launch"
+	"github.com/ysmood/asentry/pkg/names"
 	"github.com/ysmood/asentry/pkg/queue"
 	"github.com/ysmood/asentry/pkg/server"
 	"github.com/ysmood/asentry/pkg/settle"
@@ -94,6 +95,14 @@ func hook(p config.Paths, name string, in io.Reader) error {
 		if at, isAttempt := r.Attempt(payload); isAttempt {
 			return attempt(p, c, env.Exe, at, e)
 		}
+	}
+
+	if r, isRenamer := a.(agent.Renamer); isRenamer && r.Renamed(payload) {
+		if !c.IncludeText {
+			return nil // a name tells what was written
+		}
+
+		return names.Names{Paths: p}.Set(e)
 	}
 
 	if !ok {

@@ -56,6 +56,10 @@ emit("session.execution.succeeded", { sessionID: "one" })
 emit("session.execution.succeeded", { sessionID: "two" })
 await pause(500)
 
+// OpenCode can take longer to name a session than its first turn does.
+emit("session.renamed", { sessionID: "two", title: "late" })
+await pause(500)
+
 // Another turn doesn't repeat what the one before said.
 emit("session.execution.started", { sessionID: "one" })
 emit("session.execution.failed", { sessionID: "one", error: { type: "t", message: "m" } })

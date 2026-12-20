@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -170,7 +171,9 @@ func TestOpenCodePlugin(t *testing.T) {
 		reports = append(reports, r)
 	}
 
-	g.Len(reports, 6)
+	const renamed = "session.renamed"
+
+	g.Len(reports, 8)
 
 	// What the turn took goes with it, and what the session had before.
 	for l := range strings.Lines(g.Read(log).String()) {
@@ -181,13 +184,13 @@ func TestOpenCodePlugin(t *testing.T) {
 	}
 
 	// The copies report on their own, so which of the two comes first varies.
-	if reports[0].Directory == two {
-		reports[0], reports[1] = reports[1], reports[0]
-	}
+	slices.SortStableFunc(reports[:3], func(a, b report) int { return strings.Compare(a.Directory, b.Directory) })
 
 	g.Eq(reports, []report{
+		{renamed, one, "", "renamed", ""},
 		{succeeded, one, "", "renamed", "from one"},
 		{succeeded, two, "", "second", "from two"},
+		{renamed, two, "", "late", ""},
 		{"session.execution.failed", one, "", "", ""},
 		{succeeded, one, "one", "", ""},
 		{"permission.asked", two, "", "second", ""},

@@ -155,6 +155,16 @@ type Titler interface {
 	Title(ctx context.Context, e event.Event) (string, error)
 }
 
+// Renamer is an agent that tells when a session gets another name, which can be
+// after the event an email is about.
+type Renamer interface {
+	Agent
+
+	// Renamed reports whether that is what payload tells. If so, Parse has the
+	// session and its name.
+	Renamed(payload []byte) bool
+}
+
 // Runner is an agent whose program is run to ask it something later.
 type Runner interface {
 	Agent

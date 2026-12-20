@@ -92,12 +92,12 @@ place.
 
 ### The email
 
-The subject is `[project] session #id`: the name of the project's directory, the name of the session, and
-the last 8 characters of the session's id. It is the same for all emails about a session and no other's, as
-mail programs make a conversation of emails with the same subject. The id keeps apart sessions of the same
-name, also in different projects: Gmail seems to take no notice of what is in brackets, and would make one
-conversation of `[app] Done` and `[web] Done`. It is the end of the id, as the start of Codex's is the time.
-What happened is the first thing in the body, which mail programs show beside the subject.
+The subject is `[project] session #id`: the name of the project's directory, the name of the session, and the
+last 8 characters of the session's id. It is no other session's, as mail programs make a conversation of
+emails with the same subject. The id keeps apart sessions of the same name, also in different projects: Gmail
+seems to take no notice of what is in brackets, and would make one conversation of `[app] Done` and `[web]
+Done`. It is the end of the id, as the start of Codex's is the time. What happened is the first thing in the
+body, which mail programs show beside the subject.
 
 | | The name of a session |
 | --- | --- |
@@ -109,17 +109,24 @@ What happened is the first thing in the body, which mail programs show beside th
 Claude Code's is the first line of the first prompt too when it has no other. Where there is nothing to go by,
 as before the first prompt, it is the agent's name.
 
-A name can change, as when you rename the session, and a conversation would end there. So all emails about a
-session have the name of the first one, which is kept in `~/.config/asentry/names` until 30 days after the last.
+A name can change, as when you rename the session. An email has the one the session has when it is sent, so
+the conversation in the mail program ends there and another begins. Only an email that is tried again keeps
+the name it had, as Resend refuses another email with the same id.
 
 Codex keeps its titles in a database whose format isn't documented. So the server asks `codex app-server`
-with `thread/read`, once per session, as Codex's editor extensions do. That runs Codex, which the server may
+with `thread/read`, once per email, as Codex's editor extensions do. That runs Codex, which the server may
 not find with the little a service manager gives it as `PATH`, so the hook notes where it is.
 
 agy keeps a session's title in a file of its own, `annotations/<id>.pbtxt` beside its `brain`, whose format
 isn't documented either. It asks a model for the title when the first prompt is sent, which is when the
 session starts for its hooks, so the server waits for the file until 3 seconds after the event. A session
 run with `--print` never gets one.
+
+OpenCode asks a model for the title too, and a short first turn ends before it has one. So the plugin also
+passes on when a session is renamed, and the hook notes the name in `~/.config/asentry/names`, where it stays
+for 30 days. The server takes it from there when it is newer than the event, and waits for it until 5 seconds
+after the event when the session has no name yet. An OpenCode that exits with the turn, as `opencode run
+--standalone` does, never gets a title.
 
 The body is the agent's Markdown as HTML, and as it is for mail programs that show only text, followed
 by one gray line in smaller type with the project, the agent, how the session went, the host and the time, and a link to

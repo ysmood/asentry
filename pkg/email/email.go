@@ -101,10 +101,10 @@ func heading(k event.Kind) (title, color string) {
 }
 
 // subject is the project and the session in one line, such as
-// "[app] Fix the login #1a2b3c4d". It is the same for all emails about a session,
-// and no other's, as mail programs make a conversation of the emails with the same
-// subject. What happened is the first thing in the body, which they show beside
-// it.
+// "[app] Fix the login #1a2b3c4d". It is no other session's, and the same for all
+// emails about one until it is renamed, as mail programs make a conversation of the
+// emails with the same subject. What happened is the first thing in the body, which
+// they show beside it.
 func subject(e event.Event) string {
 	project := "asentry"
 	if e.Dir != "" {

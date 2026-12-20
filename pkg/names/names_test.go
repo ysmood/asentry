@@ -16,35 +16,33 @@ func TestNames(t *testing.T) {
 	g := got.T(t)
 	n := names.Names{Paths: config.Paths{Home: t.TempDir()}}
 
-	get := func(e event.Event) (string, bool) {
-		name, ok, err := n.Get(e)
+	// An id comes from outside, and must not lead anywhere.
+	const id = "../../s1"
+
+	get := func(agent string) (string, time.Time) {
+		name, at, err := n.Get(event.Event{Agent: agent, Session: id})
 		g.E(err)
 
-		return name, ok
+		return name, at
 	}
 
-	// An id comes from outside, and must not lead anywhere.
-	const codex, id = "codex", "../../s1"
+	set := func(agent, name string) {
+		g.E(n.Set(event.Event{Agent: agent, Session: id, SessionName: name}))
+	}
 
-	first := event.Event{Agent: codex, Session: id, SessionName: "Fix the login"}
-	unnamed := event.Event{Agent: "claude", Session: id}
-
-	_, ok := get(first)
-	g.False(ok)
-
-	g.E(n.Keep(first))
-	g.E(n.Keep(unnamed))
-
-	name, ok := get(event.Event{Agent: codex, Session: id, SessionName: "renamed"})
-	g.True(ok)
-	g.Eq(name, "Fix the login")
-
-	// Having had no name is remembered too.
-	name, ok = get(unnamed)
-	g.True(ok)
+	name, at := get("codex")
 	g.Eq(name, "")
+	g.True(at.IsZero())
 
-	// What is used is kept, and what isn't is forgotten in time.
+	set("codex", "Fix the login")
+	set("claude", "another")
+	set("codex", "Renamed")
+
+	name, at = get("codex")
+	g.Eq(name, "Renamed")
+	g.Lt(time.Since(at), time.Minute)
+
+	// They are forgotten in time.
 	files, err := filepath.Glob(filepath.Join(n.Paths.Names(), "*"))
 	g.E(err)
 	g.Len(files, 2)
@@ -54,12 +52,11 @@ func TestNames(t *testing.T) {
 		g.E(os.Chtimes(f, old, old))
 	}
 
-	get(first)
-	g.E(n.Keep(event.Event{Agent: codex, Session: "s2"}))
+	set("claude", "another")
 
-	_, ok = get(first)
-	g.True(ok)
+	name, _ = get("codex")
+	g.Eq(name, "")
 
-	_, ok = get(unnamed)
-	g.False(ok)
+	name, _ = get("claude")
+	g.Eq(name, "another")
 }

@@ -72,8 +72,8 @@ func TestAgyTitle(t *testing.T) {
 
 	// It is waited for, as it comes after the session starts.
 	e.Eq(report("c1", login, start), "[app] Fix the login #c1")
-	e.Eq(report("c1", "Renamed", agyStop()), "[app] Fix the login #c1")
-	e.Eq(report("c2", "Renamed", agyStop()), "[app] Renamed #c2")
+	e.Eq(report("c1", "Renamed", agyStop()), "[app] Renamed #c1")
+	e.Eq(report("c2", login, agyStop()), "[app] Fix the login #c2")
 
 	// With an agy in the background for Remote Control, it can be opened in a browser.
 	log := filepath.Join(data, "log", "cli.log")

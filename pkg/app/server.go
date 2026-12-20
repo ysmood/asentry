@@ -19,7 +19,6 @@ import (
 	"github.com/ysmood/asentry/pkg/journal"
 	"github.com/ysmood/asentry/pkg/launch"
 	"github.com/ysmood/asentry/pkg/mailer"
-	"github.com/ysmood/asentry/pkg/names"
 	"github.com/ysmood/asentry/pkg/queue"
 	"github.com/ysmood/asentry/pkg/resend"
 	"github.com/ysmood/asentry/pkg/server"
@@ -248,24 +247,28 @@ func mailerOf(c config.Config) mailer.Mailer {
 }
 
 // prepare completes e with what isn't for the hook to find out, as it can take a
-// moment, and reports whether that changed e.
+// moment, and reports whether that was still to be done.
 func prepare(ctx context.Context, p config.Paths, log journal.Journal, e *event.Event) bool {
+	if e.Prepared {
+		return false
+	}
+
 	a, _ := agent.Find(agent.Env{Paths: p}, e.Agent)
 
-	measured := e.Transcript != ""
-	if measured {
+	if e.Transcript != "" {
 		measure(a, log, e)
 	}
 
-	named := nameSession(ctx, a, p, log, e)
+	nameSession(ctx, a, log, e)
 
 	if ctx.Err() != nil {
 		return false // the server is being stopped, and the next one does it anew
 	}
 
-	e.Transcript = "" // done, however it went
+	e.Transcript = ""
+	e.Prepared = true // however it went
 
-	return measured || named
+	return true
 }
 
 // measure completes the stats of e, and names its session, from its transcript,
@@ -287,57 +290,30 @@ func measure(a agent.Agent, log journal.Journal, e *event.Event) {
 // titleTimeout bounds asking an agent for the name of a session.
 const titleTimeout = 10 * time.Second
 
-// nameSession gives e's session the name it had in its first email, or if this is
-// that, the best there is. It reports whether that changed the name.
-func nameSession(ctx context.Context, a agent.Agent, p config.Paths, log journal.Journal, e *event.Event) bool {
-	was := e.SessionName
-
+// nameSession gives e's session the name its agent has for it now, which can be
+// another than in the email before. Without one it is left as it is.
+func nameSession(ctx context.Context, a agent.Agent, log journal.Journal, e *event.Event) {
 	if e.Redacted {
 		e.SessionName = ""
 
-		return was != ""
+		return
 	}
 
-	if e.Session == "" {
-		return false
+	t, ok := a.(agent.Titler)
+	if !ok || e.Session == "" {
+		return
 	}
 
-	kept := names.Names{Paths: p}
+	asking, cancel := context.WithTimeout(ctx, titleTimeout)
+	defer cancel()
 
 	// The event is worth an email by another name too.
-	name, ok, err := kept.Get(*e)
-	if err != nil {
+	title, err := t.Title(asking, *e)
+	if err != nil && ctx.Err() == nil {
 		log.Print("name: " + err.Error())
 	}
 
-	if ok {
-		e.SessionName = name
-
-		return name != was
-	}
-
-	if t, isTitler := a.(agent.Titler); isTitler {
-		asking, cancel := context.WithTimeout(ctx, titleTimeout)
-		defer cancel()
-
-		title, err := t.Title(asking, *e)
-
-		if ctx.Err() != nil {
-			return false // that isn't all there is to know
-		}
-
-		if err != nil {
-			log.Print("name: " + err.Error())
-		}
-
-		e.SessionName = cmp.Or(title, e.SessionName)
-	}
-
-	if err := kept.Keep(*e); err != nil {
-		log.Print("name: " + err.Error())
-	}
-
-	return e.SessionName != was
+	e.SessionName = cmp.Or(title, e.SessionName)
 }
 
 // awaitQuiet waits until nothing is added to the file at path anymore, but not

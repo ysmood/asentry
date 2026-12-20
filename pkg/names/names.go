@@ -1,7 +1,6 @@
-// Package names remembers what each session was called in its first email. All
-// emails about a session have to have the same subject, or mail programs don't
-// keep them together, while its name can change: agents make one up while the
-// first turn goes on, and users rename sessions.
+// Package names remembers what sessions were renamed to, for agents that tell of it
+// only when it happens: that can be after the event an email is about, and before
+// the email is sent.
 package names
 
 import (
@@ -16,8 +15,8 @@ import (
 	"github.com/ysmood/asentry/pkg/fsx"
 )
 
-// maxAge is how long after its last email a session's name is forgotten. Gmail
-// adds nothing to a conversation after a week.
+// maxAge is how long a name is remembered. Events that come later have it
+// themselves.
 const maxAge = 30 * 24 * time.Hour
 
 // Names is the names of one home's sessions, a file each.
@@ -25,26 +24,25 @@ type Names struct {
 	Paths config.Paths
 }
 
-// Get is what e's session was called in its first email. ok is false if there was
-// none.
-func (n Names) Get(e event.Event) (name string, ok bool, err error) {
-	b, err := os.ReadFile(n.file(e))
+// Get is what e's session was last renamed to, and when. The name is empty if that
+// isn't known.
+func (n Names) Get(e event.Event) (name string, at time.Time, err error) {
+	fi, err := os.Stat(n.file(e))
 	if errors.Is(err, fs.ErrNotExist) {
-		return "", false, nil
+		return "", time.Time{}, nil
 	}
 
 	if err != nil {
-		return "", false, err
+		return "", time.Time{}, err
 	}
 
-	now := time.Now()
+	b, err := os.ReadFile(n.file(e))
 
-	return string(b), true, os.Chtimes(n.file(e), now, now)
+	return string(b), fi.ModTime(), err
 }
 
-// Keep makes the name e's session has now the one to get from then on, also when
-// it has none.
-func (n Names) Keep(e event.Event) error {
+// Set remembers that e's session has the name now that e has.
+func (n Names) Set(e event.Event) error {
 	n.forget()
 
 	return fsx.WriteFile(n.file(e), []byte(e.SessionName), 0o600)

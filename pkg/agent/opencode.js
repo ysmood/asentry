@@ -62,9 +62,14 @@ async function watch(ctx, signal) {
 
     let known = sessions.get(id)
 
-    // OpenCode names a session while its first turn goes on.
+    // OpenCode names a session in the background, which can take longer than its
+    // first turn. So this is passed on too, for an event that was sent before.
     if (type === "session.renamed") {
       if (known) known.title = data.title
+
+      const session = await (known?.session ?? find(id))
+      const directory = session?.location?.directory ?? event.location?.directory
+      if (directory === ctx.location.directory) send({ type, data, directory, title: data.title })
       continue
     }
 

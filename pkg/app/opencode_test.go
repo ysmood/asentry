@@ -9,6 +9,19 @@ import (
 	"github.com/ysmood/asentry/pkg/config"
 )
 
+// tellOpenCode is OpenCode's plugin telling of an event of a session by that title.
+func (e *env) tellOpenCode(kind, session, title string) {
+	e.hookOf("opencode", map[string]any{
+		"type": kind, "data": map[string]any{"sessionID": session}, "directory": project, "text": passed, "title": title,
+	})
+}
+
+// The events of OpenCode in the tests.
+const (
+	openCodeDone    = "session.execution.succeeded"
+	openCodeRenamed = "session.renamed"
+)
+
 func TestOpenCode(t *testing.T) {
 	e := setup(t)
 	e.configure(config.Default())
@@ -19,10 +32,7 @@ func TestOpenCode(t *testing.T) {
 
 	e.Has(e.must("", "setup"), "Set up opencode: "+plugin)
 
-	e.hookOf("opencode", map[string]any{
-		"type": "session.execution.succeeded", "data": map[string]any{"sessionID": "s1"},
-		"directory": project, "text": passed, "title": login,
-	})
+	e.tellOpenCode(openCodeDone, "s1", login)
 
 	m := e.next()
 	e.Eq(m.Subject, "[app] Fix the login #s1")
@@ -37,10 +47,7 @@ func TestOpenCode(t *testing.T) {
 		"pid": os.Getpid(), "url": "http://127.0.0.1:49374", "password": "hush",
 	})), 0o600))
 
-	e.hookOf("opencode", map[string]any{
-		"type": "session.execution.succeeded", "data": map[string]any{"sessionID": "ses_1"},
-		"directory": project, "text": passed, "title": login,
-	})
+	e.tellOpenCode(openCodeDone, "ses_1", login)
 
 	const page = "http://127.0.0.1:49374/?session=ses_1"
 
@@ -50,4 +57,43 @@ func TestOpenCode(t *testing.T) {
 	e.False(strings.Contains(m.Text+m.HTML+e.log(), "hush"))
 
 	e.Has(e.must("", "remove"), "Removed opencode: "+plugin)
+}
+
+// OpenCode can name a session after its first turn, and the user can rename it any
+// time.
+func TestOpenCodeTitle(t *testing.T) {
+	e := setup(t)
+	e.configure(config.Default())
+
+	e.tellOpenCode(openCodeDone, "s1", "")
+	e.tellOpenCode(openCodeRenamed, "s1", login)
+	e.Eq(e.next().Subject, "[app] Fix the login #s1")
+
+	e.tellOpenCode(openCodeDone, "s1", "Renamed")
+	e.Eq(e.next().Subject, "[app] Renamed #s1")
+
+	// While the email can't be sent yet, but not once it was tried: it has to stay
+	// the same then.
+	e.status.Store(500)
+	e.tellOpenCode(openCodeDone, "s1", "Before")
+	e.waitLog("kept to try again")
+	e.tellOpenCode(openCodeRenamed, "s1", "After")
+	e.status.Store(0)
+	e.Eq(e.next().Subject, "[app] Before #s1")
+}
+
+// A name tells what was written in the session.
+func TestOpenCodeTitleWithoutText(t *testing.T) {
+	e := setup(t)
+
+	c := config.Default()
+	c.IncludeText = false
+	e.configure(c)
+
+	e.tellOpenCode(openCodeRenamed, "s1", "private")
+	e.tellOpenCode(openCodeDone, "s1", "private")
+	e.Eq(e.next().Subject, "[app] OpenCode #s1")
+
+	_, err := os.Stat(e.paths.Names())
+	e.Err(err)
 }

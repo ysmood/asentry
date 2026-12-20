@@ -285,8 +285,8 @@ func (e *env) transcript(session, lines string) string {
 	return path
 }
 
-// Mail programs make a conversation of the emails with the same subject, which is
-// to be a session: not less, also when it is renamed, and not several that go by
+// The subject has the name the session has now. Mail programs make a conversation of
+// the emails with the same subject, which must not be several sessions that go by
 // the same name.
 func TestSubjectIsTheSession(t *testing.T) {
 	e := setup(t)
@@ -296,7 +296,8 @@ func TestSubjectIsTheSession(t *testing.T) {
 
 	for _, tc := range []struct{ session, title, text, subject string }{
 		{first, login, passed, "[app] Fix the login #aaaaaaaa"},
-		{first, "Renamed", "Pushed it.", "[app] Fix the login #aaaaaaaa"},
+		{first, login, "Pushed it.", "[app] Fix the login #aaaaaaaa"},
+		{first, "Renamed", "Merged it.", "[app] Renamed #aaaaaaaa"},
 		{second, login, passed, "[app] Fix the login #bbbbbbbb"},
 	} {
 		p := stop(tc.text)

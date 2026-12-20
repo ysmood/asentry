@@ -19,8 +19,6 @@ const (
 	// agyTitleWait is how long after an event agy may take to name its session,
 	// which it asks a model to do when the first prompt is sent.
 	agyTitleWait = 3 * time.Second
-	// agyTitlePoll is how often to look for the name while waiting.
-	agyTitlePoll = 100 * time.Millisecond
 	// agyTitleSize is more than what agy keeps about a session can be.
 	agyTitleSize = 64 << 10
 )
@@ -34,23 +32,7 @@ func (a *Agy) Title(ctx context.Context, e event.Event) (string, error) {
 		return "", nil
 	}
 
-	late := time.NewTimer(time.Until(e.Time.Add(agyTitleWait)))
-	defer late.Stop()
-
-	for {
-		title, err := agyReadTitle(file)
-		if title != "" || err != nil {
-			return title, err
-		}
-
-		select {
-		case <-ctx.Done():
-			return "", ctx.Err()
-		case <-late.C:
-			return "", nil
-		case <-time.After(agyTitlePoll):
-		}
-	}
+	return awaitTitle(ctx, e.Time.Add(agyTitleWait), func() (string, error) { return agyReadTitle(file) })
 }
 
 // agyTitleFile is where agy keeps the name of the session with that transcript,

@@ -101,8 +101,7 @@ func TestCodexFailedNotSelected(t *testing.T) {
 	e.quiet()
 }
 
-// Codex is asked what it calls a session, but only for the first email: one that
-// is renamed later would go on in another conversation.
+// Codex is asked what it calls a session for every email, as that can change.
 func TestCodexTitle(t *testing.T) {
 	e := setup(t)
 	e.configure(config.Default())
@@ -132,8 +131,7 @@ echo '{"id":2,"result":{"thread":{"name":"`+name+`"}}}'`)
 	e.Eq(report("s1", "One."), "[app] Fix the login #s1")
 
 	title("Renamed")
-	e.Eq(report("s1", "Two."), "[app] Fix the login #s1")
-	e.Eq(report("s2", "One."), "[app] Renamed #s2")
+	e.Eq(report("s1", "Two."), "[app] Renamed #s1")
 
 	// It has no title yet, or can't tell.
 	title("")
@@ -142,6 +140,6 @@ echo '{"id":2,"result":{"thread":{"name":"`+name+`"}}}'`)
 	e.Eq(report("s4", "One."), "[app] Please fix it #s4")
 	e.waitLog("name: codex app-server: EOF")
 
-	title("Too late")
-	e.Eq(report("s3", "Two."), "[app] Please fix it #s3")
+	title("Late")
+	e.Eq(report("s3", "Two."), "[app] Late #s3")
 }
