@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"html"
 	"strings"
+
+	"github.com/ysmood/asentry/pkg/version"
 )
 
 // The files each service manager is given are rendered here, whatever the OS
@@ -94,7 +96,7 @@ func (s *Service) systemdUnit() string {
 
 	w("[Unit]")
 	w("Description=asentry server for %s", systemdEscape(s.Paths.Home))
-	w("Documentation=https://github.com/ysmood/asentry")
+	w("Documentation=" + version.Repo)
 	w("")
 	w("[Service]")
 	w("ExecStart=%s server", systemdQuote(s.Exe, true))

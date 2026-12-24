@@ -3,6 +3,9 @@ package version
 
 import "runtime/debug"
 
+// Repo is where asentry's source and docs are.
+const Repo = "https://github.com/ysmood/asentry"
+
 // Version is this asentry's release tag, like v1.2.3, which a release build is
 // stamped with (see .goreleaser.yaml).
 var Version = ""

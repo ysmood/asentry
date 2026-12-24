@@ -531,6 +531,8 @@ func TestUsage(t *testing.T) {
 
 	e.Has(e.must(""), "COMMANDS:")
 	e.Has(e.must("", "help"), "asentry setup claude")
+	e.Has(e.must("", "help"), "VERSION:\n   "+e.must("", "version"))
+	e.Has(e.must("", "help"), "Source and docs: https://github.com/ysmood/asentry\n")
 	e.Has(e.must("", "setup", "--help"), "--claude-dir DIR")
 	e.Eq(e.must("", "version"), e.must("", "--version"))
 

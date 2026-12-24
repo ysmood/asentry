@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/ysmood/asentry/pkg/event"
+	"github.com/ysmood/asentry/pkg/version"
 )
 
 // Message is an email about an event.
@@ -20,9 +21,6 @@ type Message struct {
 	// Text and HTML are the same body, for one kind of reader each.
 	Text, HTML string
 }
-
-// repo is where to read about asentry.
-const repo = "https://github.com/ysmood/asentry"
 
 // agentNames is what the agents call themselves.
 var agentNames = map[string]string{
@@ -62,7 +60,7 @@ func Render(e event.Event) (Message, error) {
 		"Problem": problem,
 		"About":   about,
 		"Link":    link,
-		"Repo":    repo,
+		"Repo":    version.Repo,
 	})
 	if err != nil {
 		return Message{}, err
@@ -226,7 +224,7 @@ func plain(title, text, link string, problem []fact, about string) string {
 		b.WriteString(about + "\n")
 	}
 
-	b.WriteString("\nRouted by asentry: " + repo + "\n")
+	b.WriteString("\nRouted by asentry: " + version.Repo + "\n")
 
 	return b.String()
 }

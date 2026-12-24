@@ -32,7 +32,8 @@ const description = "An AGENT is one of claude, codex, agy, and opencode.\n\n" +
 	"  asentry status         # show which agents report\n" +
 	"  asentry log --follow   # watch the events as they come\n" +
 	"  asentry skill install  # teach Claude Code to use asentry\n" +
-	"  asentry remove         # stop reporting"
+	"  asentry remove         # stop reporting\n\n" +
+	"Source and docs: " + version.Repo
 
 // App is the asentry command.
 type App struct {
