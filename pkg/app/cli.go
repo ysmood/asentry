@@ -31,6 +31,7 @@ const description = "An AGENT is one of claude, codex, agy, and opencode.\n\n" +
 	"  asentry route list     # show which projects report to other addresses\n" +
 	"  asentry status         # show which agents report\n" +
 	"  asentry log --follow   # watch the events as they come\n" +
+	"  asentry skill install  # teach Claude Code to use asentry\n" +
 	"  asentry remove         # stop reporting"
 
 // App is the asentry command.
@@ -87,6 +88,7 @@ func (a *App) command() *cli.Command {
 			a.setupCommand(),
 			a.removeCommand(),
 			a.statusCommand(),
+			a.skillCommand(),
 			a.testCommand(),
 			a.routeCommand(),
 			a.logCommand(),

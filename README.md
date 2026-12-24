@@ -28,6 +28,7 @@ asentry test            # send a test email
 asentry status          # show which agents report, and what they reported last
 asentry log --follow    # watch the events as they come, and what becomes of each
 asentry service install # start the server at login, see below
+asentry skill install   # teach Claude Code to use asentry, see below
 asentry remove          # stop reporting, your settings stay
 ```
 
@@ -143,6 +144,21 @@ asentry route remove 2
 a name `*` stands for any characters, and `**` alone for any number of directories. An event goes to the
 addresses of the first route that is for it, in the order of the list, and to `to` when none is.
 `asentry test` sends its email where the events of the directory you run it in go.
+
+## Skill
+
+With a skill an agent knows how to use asentry, so you can ask it why an email didn't come, to send the
+events of a project to another address, or to report other events:
+
+```bash
+asentry skill install                      # for each account of Claude Code
+asentry skill install --dir .claude/skills # into another directory of skills
+asentry skill                              # print it, for an agent that reads something else
+```
+
+It is called `asentry-cli`. Your agents report without it, so setup doesn't install it. Run the command
+again after an upgrade. `asentry remove` takes the skill out of Claude Code's accounts, but not out of a
+`--dir`.
 
 ## Server
 

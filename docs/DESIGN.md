@@ -284,6 +284,22 @@ by hand with `opencode serve` leaves no note. The note has the server's password
 there: the browser has to be signed in by itself. Such a link is the only kind that may be `http`, and only
 to this machine or a private address.
 
+### The skill
+
+`asentry skill` prints [a skill](../pkg/skill/SKILL.md) that teaches an agent to use asentry, and `asentry
+skill install` writes it for Claude Code. It is part of the binary, so it describes the commands that asentry
+has. For their details it sends the agent to `--help`, which leaves less to be out of date.
+
+It isn't part of `asentry setup` or the plugin: the description of a skill is in the context of every
+session, and asentry is to change nothing about an agent unless you ask for it. It is called `asentry-cli`,
+as `skills/asentry` is the plugin. A comment in the file marks it as asentry's, by which `install` and
+`asentry remove` leave alone one that isn't.
+
+An agent may be told to do something by a web page, and an email has what agents wrote. So the skill has it
+change routes only when you ask, with addresses only from you. It also keeps the agent from reading the whole
+of `config.json`, which has the key. These are instructions, not a barrier: an agent that can run commands can
+do what you can.
+
 ## Privacy
 
 The key to the service is a secret: whoever has it can send emails as you. It is kept in `config.json`,

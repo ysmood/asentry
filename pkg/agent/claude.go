@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/ysmood/asentry/pkg/event"
+	"github.com/ysmood/asentry/pkg/skill"
 )
 
 // Claude is Claude Code. It loads every plugin in its config directory's
@@ -69,6 +70,18 @@ func (c *Claude) Accounts() []string {
 	return accounts
 }
 
+// SkillDirs is where Claude Code looks for skills, for each account.
+func (c *Claude) SkillDirs() []string {
+	accounts := c.Accounts()
+	dirs := make([]string, len(accounts))
+
+	for i, a := range accounts {
+		dirs[i] = filepath.Join(a, "skills")
+	}
+
+	return dirs
+}
+
 // Install implements Agent.
 func (c *Claude) Install() ([]string, error) {
 	if err := writeFiles(c.Env.Paths.ClaudePlugin(), c.plugin()); err != nil {
@@ -89,7 +102,8 @@ func (c *Claude) Install() ([]string, error) {
 	return made, nil
 }
 
-// Remove implements Agent.
+// Remove implements Agent. It also takes out the skill, which Install leaves to
+// the user to put in.
 func (c *Claude) Remove() ([]string, error) {
 	var gone []string
 
@@ -105,6 +119,17 @@ func (c *Claude) Remove() ([]string, error) {
 		}
 
 		gone = append(gone, at)
+	}
+
+	for _, d := range c.SkillDirs() {
+		path, err := skill.Remove(d)
+		if err != nil {
+			return gone, err
+		}
+
+		if path != "" {
+			gone = append(gone, path)
+		}
 	}
 
 	return gone, os.RemoveAll(c.Env.Paths.ClaudePlugin())

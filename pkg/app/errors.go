@@ -37,7 +37,10 @@ func usage(cmd *cli.Command, message string) *usageError {
 	return &usageError{message, fmt.Sprintf("Run: %s --help", cmd.FullName())}
 }
 
-var errNotReady = errors.New("asentry isn't set up to send emails")
+var (
+	errNotReady = errors.New("asentry isn't set up to send emails")
+	errNoClaude = errors.New("there is no claude on this machine")
+)
 
 func exitCodeOf(err error) int {
 	if _, ok := errors.AsType[*usageError](err); ok {
