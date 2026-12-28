@@ -101,7 +101,7 @@ body, which mail programs show beside the subject.
 
 | | The name of a session |
 | --- | --- |
-| Claude Code | The one you gave it, or else the one Claude Code did, from the transcript |
+| Claude Code | The one you gave it, from its `custom-title.json` or the transcript, or else the one Claude Code did, from the transcript |
 | Codex | Its title, which Codex is asked for, or else the first line of the first prompt |
 | agy | Its title, from the file agy keeps it in, or else the first line of the first prompt |
 | OpenCode | Its title, from the plugin |
@@ -112,6 +112,11 @@ as before the first prompt, it is the agent's name.
 A name can change, as when you rename the session. An email has the one the session has when it is sent, so
 the conversation in the mail program ends there and another begins. Only an email that is tried again keeps
 the name it had, as Resend refuses another email with the same id.
+
+Claude Code notes the name you give a session in `<session>/custom-title.json` beside its transcript, whose
+format isn't documented, and mostly in the transcript too. A session renamed at claude.ai gets the name from
+there while it runs. One that missed it has the new name only at claude.ai, and `claude agents --json` doesn't
+know it either, so the emails have the old name until the session is renamed again.
 
 Codex keeps its titles in a database whose format isn't documented. So the server asks `codex app-server`
 with `thread/read`, once per email, as Codex's editor extensions do. That runs Codex, which the server may

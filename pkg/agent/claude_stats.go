@@ -71,7 +71,8 @@ type claudeNameLine struct {
 }
 
 // claudeName is what the user called the session with that transcript, or else
-// what Claude Code did, or else its first prompt.
+// what Claude Code did, or else its first prompt. The user's is in a file that
+// has only the latest, or else in the transcript.
 func claudeName(path string) (string, error) {
 	var (
 		custom, title, prompt string
@@ -100,7 +101,7 @@ func claudeName(path string) (string, error) {
 		}
 	})
 
-	return cmp.Or(custom, title, prompt), err
+	return cmp.Or(claudeTitle(path), custom, title, prompt), err
 }
 
 // claudePrompt is the name a prompt gives a session. The content of one is a
